@@ -147,4 +147,4 @@ do not edit by hand.
 - [**#133** — An ONA entry counts its ONA prequel in the season offset, while the series axis still walks TV prequels only](133-an-ona-entry-counts-its-ona-prequel-in-the-season.md)
 - [**#134** — Each decision is its own numbered file, and the index is generated from their headings](134-each-decision-is-its-own-numbered-file-and-the.md)
 - [**#135** — A Checkbox whose parent owns the value takes onchange and is reset to the parent's value after the handler](135-a-checkbox-whose-parent-owns-the-value-takes.md)
-- [**#136** — A webhook's message is Markdown only when its preset declares Markdown in a header](136-a-webhooks-message-is-markdown-only-when-its.md)
+- [**#136** — A webhook's message is formatted in the dialect the request already tells its service, and plain without a sign](136-a-webhooks-message-is-markdown-only-when-its.md)

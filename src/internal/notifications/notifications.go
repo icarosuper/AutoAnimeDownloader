@@ -202,7 +202,7 @@ func batchLines(event Event, items []Episode) []string {
 	return lines
 }
 
-// nameMark wraps the anime name inside a line of markedLines, so the Markdown rendering can bold
+// nameMark wraps the anime name inside a line of markedLines, so formattedMessage can bold
 // the name without guessing where it is; the plain rendering just drops it. A NUL byte never shows
 // up in an anime name or a sentence.
 const nameMark = "\x00"
@@ -283,46 +283,131 @@ func markedLines(event Event, items []Episode) []string {
 	return lines
 }
 
-// markdownMessage is {{message}} for a preset that declared Markdown (presetIsMarkdown, decisions/136): the anime
-// names in bold and, with more than one line, each line a bullet — a digest of seven animes read
-// as one wall of text on the phone. The rest of each line is escaped, so a name such as
-// "#I'm Looking For a Zombie" or a path with underscores does not turn into a heading or italics.
-func markdownMessage(event Event, items []Episode) string {
+// messageFormat is the dialect a preset's service renders {{message}} in (decisions/136). The
+// formatted ones put the anime names in bold and, with more than one line, each line behind a
+// bullet — a digest of seven animes read as one wall of text on the phone. Everything outside the
+// name is escaped for the dialect, so "#I'm Looking For a Zombie" is not a heading and a path with
+// underscores is not italics.
+type messageFormat struct {
+	escape    func(string) string
+	boldOpen  string
+	boldClose string
+	bullet    string
+	// canBold is false for a name the dialect can't put inside bold (Telegram's legacy Markdown
+	// has no escaping inside an entity): that name goes out escaped and not bold.
+	canBold func(name string) bool
+}
+
+func always(string) bool { return true }
+
+var (
+	formatPlain    = messageFormat{}
+	formatMarkdown = messageFormat{
+		escape: strings.NewReplacer(
+			`\`, `\\`, "`", "\\`", `*`, `\*`, `_`, `\_`, `[`, `\[`, `]`, `\]`,
+			`<`, `\<`, `>`, `\>`, `#`, `\#`, `~`, `\~`, `|`, `\|`,
+		).Replace,
+		boldOpen: "**", boldClose: "**", bullet: "- ", canBold: always,
+	}
+	// Slack's mrkdwn: *bold*, no list syntax, and only &, < and > need escaping (as entities).
+	formatSlack = messageFormat{
+		escape:   strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace,
+		boldOpen: "*", boldClose: "*", bullet: "• ",
+		canBold: func(name string) bool { return !strings.Contains(name, "*") },
+	}
+	formatTelegramMarkdown = messageFormat{
+		escape:   strings.NewReplacer(`_`, `\_`, `*`, `\*`, "`", "\\`", `[`, `\[`).Replace,
+		boldOpen: "*", boldClose: "*", bullet: "• ",
+		canBold: func(name string) bool { return !strings.ContainsAny(name, "_*`[") },
+	}
+	formatTelegramMarkdownV2 = messageFormat{
+		escape: func(s string) string {
+			var b strings.Builder
+			for _, r := range s {
+				if strings.ContainsRune("_*[]()~`>#+-=|{}.!\\", r) {
+					b.WriteByte('\\')
+				}
+				b.WriteRune(r)
+			}
+			return b.String()
+		},
+		boldOpen: "*", boldClose: "*", bullet: "• ", canBold: always,
+	}
+	formatHTML = messageFormat{
+		escape:   strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace,
+		boldOpen: "<b>", boldClose: "</b>", bullet: "• ", canBold: always,
+	}
+)
+
+// formattedMessage renders {{message}} in the given dialect.
+func formattedMessage(event Event, items []Episode, f messageFormat) string {
 	lines := markedLines(event, items)
 	for i, line := range lines {
-		line = strings.ReplaceAll(markdownEscaper.Replace(line), nameMark, "**")
+		var b strings.Builder
 		if len(lines) > 1 {
-			line = "- " + line
+			b.WriteString(f.bullet)
 		}
-		lines[i] = line
+		// markedLines wraps each name in a pair of nameMark: the odd parts are the names.
+		for j, part := range strings.Split(line, nameMark) {
+			if j%2 == 1 && f.canBold(part) {
+				b.WriteString(f.boldOpen + f.escape(part) + f.boldClose)
+			} else {
+				b.WriteString(f.escape(part))
+			}
+		}
+		lines[i] = b.String()
 	}
 	return strings.Join(lines, "\n")
 }
 
-var markdownEscaper = strings.NewReplacer(
-	`\`, `\\`, "`", "\\`", `*`, `\*`, `_`, `\_`, `[`, `\[`, `]`, `\]`,
-	`<`, `\<`, `>`, `\>`, `#`, `\#`, `~`, `\~`, `|`, `\|`,
-)
-
-// presetIsMarkdown reports whether the preset asks its service to render Markdown, the way ntfy
-// takes it: an X-Markdown / Markdown / md header set to yes, true or 1, or Content-Type
-// text/markdown. Every other preset keeps the plain {{message}}: asterisks would show up as is in
-// a service that does not render them, and Discord, Slack and Telegram each speak a different dialect.
-func presetIsMarkdown(preset files.WebhookPreset) bool {
+// presetFormat reads the dialect off what the request already tells its service — the preset's
+// own switch where the service has one, its webhook URL where the service always renders. No
+// sign means plain text: asterisks would show up as is in a service that does not render them.
+//   - ntfy: a Markdown / X-Markdown / md header set to yes, true or 1, or Content-Type text/markdown
+//   - Telegram: the body's "parse_mode" (Markdown, MarkdownV2 or HTML)
+//   - Pushover: "html": 1 in the body
+//   - Gotify: "contentType": "text/markdown" in the body's extras; Apprise: "format": "markdown"
+//   - Discord and Slack: their webhook URL (both always render)
+func presetFormat(preset files.WebhookPreset) messageFormat {
 	for k, v := range preset.Headers {
 		value := strings.ToLower(strings.TrimSpace(v))
 		switch strings.ToLower(k) {
 		case "x-markdown", "markdown", "md":
 			if value == "yes" || value == "true" || value == "1" {
-				return true
+				return formatMarkdown
 			}
 		case "content-type":
 			if strings.Contains(value, "text/markdown") {
-				return true
+				return formatMarkdown
 			}
 		}
 	}
-	return false
+
+	body := strings.ToLower(strings.Join(strings.Fields(preset.Body), ""))
+	switch {
+	case strings.Contains(body, `"parse_mode":"markdownv2"`):
+		return formatTelegramMarkdownV2
+	case strings.Contains(body, `"parse_mode":"markdown"`):
+		return formatTelegramMarkdown
+	case strings.Contains(body, `"parse_mode":"html"`):
+		return formatHTML
+	case strings.Contains(body, `"html":1`), strings.Contains(body, `"html":"1"`):
+		return formatHTML
+	case strings.Contains(body, `"contenttype":"text/markdown"`), strings.Contains(body, `"format":"markdown"`):
+		return formatMarkdown
+	}
+
+	if u, err := url.Parse(preset.URL); err == nil {
+		host := strings.ToLower(u.Hostname())
+		switch {
+		case (host == "discord.com" || host == "discordapp.com" || strings.HasSuffix(host, ".discord.com")) &&
+			strings.HasPrefix(u.Path, "/api/webhooks"):
+			return formatMarkdown
+		case host == "hooks.slack.com":
+			return formatSlack
+		}
+	}
+	return formatPlain
 }
 
 func batchTitle(event Event, items []Episode) string {
@@ -545,7 +630,7 @@ func renderWebhook(preset files.WebhookPreset, vars map[string]string) RenderedW
 // PreviewWebhook renders a preset with the same sample variables as the test fire, without sending
 // anything. The preset does not have to be saved: the UI previews the form as it is being edited.
 func PreviewWebhook(preset files.WebhookPreset) RenderedWebhook {
-	return renderWebhook(preset, testVars())
+	return renderWebhook(preset, testVars(preset))
 }
 
 // fireWebhook fires a preset and returns what went wrong. Automatic delivery ignores the
@@ -807,8 +892,8 @@ func fireBatch(event Event, items []Episode, cfg *files.Config, wait bool) {
 				continue
 			}
 			vars := buildBatchVars(event, mine)
-			if presetIsMarkdown(preset) {
-				vars["message"] = markdownMessage(event, mine)
+			if f := presetFormat(preset); f.escape != nil {
+				vars["message"] = formattedMessage(event, mine, f)
 			}
 			wg.Add(1)
 			go func(p files.WebhookPreset) {
@@ -842,10 +927,16 @@ var sampleEpisode = Episode{
 // testVars are the variables of a test fire and of the preview: the sample episode fills every
 // variable, but {{title}} and {{message}} say it is a test — a real-looking "EP 5 downloaded
 // successfully" on the phone reads as a download that happened.
-func testVars() map[string]string {
+//
+// The message is escaped for the preset's dialect like a real one: a Telegram MarkdownV2 preset
+// refuses a bare "." and the Test button would report a failure real sends don't have (decisions/086).
+func testVars(preset files.WebhookPreset) map[string]string {
 	vars := buildBatchVars(DownloadCompleted, []Episode{sampleEpisode})
 	vars["title"] = "Test notification"
 	vars["message"] = "This is a test notification from AutoAnimeDownloader. If you can see it, this webhook works."
+	if f := presetFormat(preset); f.escape != nil {
+		vars["message"] = f.escape(vars["message"])
+	}
 	return vars
 }
 
@@ -854,7 +945,7 @@ func testVars() map[string]string {
 func FireTestWebhook(cfg *files.Config, name string) error {
 	for _, preset := range cfg.Notifications.Webhooks {
 		if preset.Name == name {
-			return fireWebhook(preset, testVars())
+			return fireWebhook(preset, testVars(preset))
 		}
 	}
 	return fmt.Errorf("%w: %q", ErrWebhookNotFound, name)

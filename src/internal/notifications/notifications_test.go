@@ -711,46 +711,82 @@ func TestFireBatch_LeftoverTitleIsTheFilteredTotal(t *testing.T) {
 // reason goes through the templates the same way.
 const reasonStalled = "stalled: no peers for 1h0m"
 
+var digestItems = []Episode{
+	{AnimeID: 1, AnimeName: "#I'm Looking For a Zombie", Text: "#I'm Looking For a Zombie: EP 4 has been waiting for 30 days."},
+	{AnimeID: 2, AnimeName: "Ranma1/2", Text: "Ranma1/2: EP 4 has been waiting for 30 days."},
+}
+
 // A preset that declares Markdown gets the anime names in bold and, with more than one line, a
 // bullet list; the special characters of a name are escaped so "#I'm..." is not a heading.
 func TestMarkdownMessage(t *testing.T) {
-	one := markdownMessage(DownloadCompleted, []Episode{{AnimeID: 1, AnimeName: "Frieren", Number: 8}})
+	one := formattedMessage(DownloadCompleted, []Episode{{AnimeID: 1, AnimeName: "Frieren", Number: 8}}, formatMarkdown)
 	if one != "**Frieren** EP 8 downloaded successfully" {
 		t.Errorf("one line = %q", one)
 	}
 
-	digest := markdownMessage(UnwatchedBacklog, []Episode{
-		{AnimeID: 1, AnimeName: "#I'm Looking For a Zombie", Text: "#I'm Looking For a Zombie: EP 4 has been waiting for 30 days."},
-		{AnimeID: 2, AnimeName: "Ranma1/2", Text: "Ranma1/2: EP 4 has been waiting for 30 days."},
-	})
+	digest := formattedMessage(UnwatchedBacklog, digestItems, formatMarkdown)
 	want := "- **\\#I'm Looking For a Zombie**: EP 4 has been waiting for 30 days.\n- **Ranma1/2**: EP 4 has been waiting for 30 days."
 	if digest != want {
 		t.Errorf("digest =\n%q\nwant\n%q", digest, want)
 	}
 
-	pack := markdownMessage(NewEpisode, []Episode{{AnimeID: 1, AnimeName: "Frieren", PackSize: 12}})
+	pack := formattedMessage(NewEpisode, []Episode{{AnimeID: 1, AnimeName: "Frieren", PackSize: 12}}, formatMarkdown)
 	if pack != "New episodes of **Frieren** detected, starting download" {
 		t.Errorf("pack = %q", pack)
 	}
 
-	alert := markdownMessage(LibraryMissing, []Episode{{Text: "/media/my_anime is gone"}})
+	alert := formattedMessage(LibraryMissing, []Episode{{Text: "/media/my_anime is gone"}}, formatMarkdown)
 	if alert != `/media/my\_anime is gone` {
 		t.Errorf("alert without a name = %q", alert)
 	}
 }
 
-func TestPresetIsMarkdown(t *testing.T) {
-	for headers, want := range map[[2]string]bool{
-		{"Markdown", "yes"}:                  true,
-		{"X-Markdown", "1"}:                  true,
-		{"md", "TRUE"}:                       true,
-		{"Content-Type", "text/markdown"}:    true,
-		{"Markdown", "no"}:                   false,
-		{"Content-Type", "application/json"}: false,
+// Each dialect bolds the names its own way and escapes the rest by its own rules.
+func TestFormattedMessage_Dialects(t *testing.T) {
+	items := []Episode{
+		{AnimeID: 1, AnimeName: "Frieren & Co", Text: "Frieren & Co: EP 4 is <late>."},
+		{AnimeID: 2, AnimeName: "my_anime", Text: "my_anime: EP 1 (2.0 GB)."},
+	}
+	for name, tt := range map[string]struct {
+		f    messageFormat
+		want string
+	}{
+		"slack":       {formatSlack, "• *Frieren &amp; Co*: EP 4 is &lt;late&gt;.\n• *my_anime*: EP 1 (2.0 GB)."},
+		"html":        {formatHTML, "• <b>Frieren &amp; Co</b>: EP 4 is &lt;late&gt;.\n• <b>my_anime</b>: EP 1 (2.0 GB)."},
+		"telegram":    {formatTelegramMarkdown, "• *Frieren & Co*: EP 4 is <late>.\n• my\\_anime: EP 1 (2.0 GB)."},
+		"telegram v2": {formatTelegramMarkdownV2, "• *Frieren & Co*: EP 4 is <late\\>\\.\n• *my\\_anime*: EP 1 \\(2\\.0 GB\\)\\."},
 	} {
-		got := presetIsMarkdown(files.WebhookPreset{Headers: map[string]string{headers[0]: headers[1]}})
-		if got != want {
-			t.Errorf("%s: %s → %v, want %v", headers[0], headers[1], got, want)
+		if got := formattedMessage(UnwatchedBacklog, items, tt.f); got != tt.want {
+			t.Errorf("%s:\n got %q\nwant %q", name, got, tt.want)
+		}
+	}
+}
+
+func TestPresetFormat(t *testing.T) {
+	is := func(a, b messageFormat) bool {
+		return a.boldOpen == b.boldOpen && a.bullet == b.bullet && (a.escape == nil) == (b.escape == nil)
+	}
+	for name, tt := range map[string]struct {
+		preset files.WebhookPreset
+		want   messageFormat
+	}{
+		"ntfy header":       {files.WebhookPreset{Headers: map[string]string{"Markdown": "yes"}}, formatMarkdown},
+		"ntfy x-markdown":   {files.WebhookPreset{Headers: map[string]string{"X-Markdown": "1"}}, formatMarkdown},
+		"ntfy header off":   {files.WebhookPreset{Headers: map[string]string{"Markdown": "no"}}, formatPlain},
+		"text/markdown":     {files.WebhookPreset{Headers: map[string]string{"Content-Type": "text/markdown"}}, formatMarkdown},
+		"discord":           {files.WebhookPreset{URL: "https://discord.com/api/webhooks/1/x"}, formatMarkdown},
+		"slack":             {files.WebhookPreset{URL: "https://hooks.slack.com/services/x"}, formatSlack},
+		"telegram markdown": {files.WebhookPreset{Body: `{"text":"{{message}}","parse_mode":"Markdown"}`}, formatTelegramMarkdown},
+		"telegram v2":       {files.WebhookPreset{Body: `{"text":"{{message}}", "parse_mode": "MarkdownV2"}`}, formatTelegramMarkdownV2},
+		"telegram html":     {files.WebhookPreset{Body: `{"parse_mode":"HTML"}`}, formatHTML},
+		"pushover html":     {files.WebhookPreset{Body: `{"message":"{{message}}","html":1}`}, formatHTML},
+		"gotify markdown":   {files.WebhookPreset{Body: `{"extras":{"client::display":{"contentType":"text/markdown"}}}`}, formatMarkdown},
+		"apprise markdown":  {files.WebhookPreset{Body: `{"body":"{{message}}","format":"markdown"}`}, formatMarkdown},
+		"generic json":      {files.WebhookPreset{URL: "https://example.com/hook", Body: `{"text":"{{message}}"}`}, formatPlain},
+		"discord lookalike": {files.WebhookPreset{URL: "https://example.com/api/webhooks/discord.com"}, formatPlain},
+	} {
+		if got := presetFormat(tt.preset); !is(got, tt.want) {
+			t.Errorf("%s: got bold %q bullet %q", name, got.boldOpen, got.bullet)
 		}
 	}
 }
@@ -771,5 +807,16 @@ func TestFireBatch_MarkdownOnlyForMarkdownPresets(t *testing.T) {
 	}
 	if got := drain(plain, 1, 2*time.Second); len(got) != 1 || got[0] != "Frieren EP 1 downloaded successfully\nDandadan EP 3 downloaded successfully" {
 		t.Errorf("plain preset got %q", got)
+	}
+}
+
+// The test fire escapes its message for the preset's dialect like a real send does.
+func TestTestVars_EscapedForTheDialect(t *testing.T) {
+	v2 := testVars(files.WebhookPreset{Body: `{"parse_mode":"MarkdownV2"}`})
+	if !strings.Contains(v2["message"], `AutoAnimeDownloader\.`) {
+		t.Errorf("MarkdownV2 test message not escaped: %q", v2["message"])
+	}
+	if plain := testVars(files.WebhookPreset{}); strings.Contains(plain["message"], `\`) {
+		t.Errorf("plain test message got escaped: %q", plain["message"])
 	}
 }

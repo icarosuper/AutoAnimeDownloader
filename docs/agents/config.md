@@ -108,7 +108,7 @@ Available in `url`, `headers` values, and `body`:
 | Variable | Value |
 |----------|-------|
 | `{{title}}` | Short event label (e.g. "New episode detected") |
-| `{{message}}` | Full sentence with anime name and episode number — a batch pack names only the anime (`Frieren downloaded successfully`). In a window with N > 1, one line per run of consecutive episodes of the same anime and reason (`Frieren EPs 1-24 downloaded successfully`). When the preset has a `Markdown`/`X-Markdown`/`md` header set to `yes`/`true`/`1` (or `Content-Type: text/markdown`) — ntfy's way to render Markdown, which the ntfy preset ships with — anime names come in bold, several lines become a bullet list, and the rest is Markdown-escaped |
+| `{{message}}` | Full sentence with anime name and episode number — a batch pack names only the anime (`Frieren downloaded successfully`). In a window with N > 1, one line per run of consecutive episodes of the same anime and reason (`Frieren EPs 1-24 downloaded successfully`). When the request tells its service to render formatting, anime names come in bold, several lines become a bullet list, and the rest is escaped for that dialect: ntfy's `Markdown: yes` header, Telegram's `parse_mode` (Markdown, MarkdownV2, HTML), Pushover's `"html": 1`, Gotify's `"contentType": "text/markdown"` extras, Apprise's `"format": "markdown"`, and Discord or Slack webhook URLs (which always render). The built-in presets ship with the switch; with no sign the message stays plain — decisions/136 |
 | `{{anime_name}}` | Anime title |
 | `{{episode}}` | Episode number as string; always a single number — empty for a batch pack (its message names only the anime) |
 | `{{reason}}` | Failure reason (for `download_failed`); empty for other events |

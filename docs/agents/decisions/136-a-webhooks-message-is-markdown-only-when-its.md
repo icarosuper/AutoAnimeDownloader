@@ -1,28 +1,48 @@
-# 136. A webhook's message is Markdown only when its preset declares Markdown in a header
+# 136. A webhook's message is formatted in the dialect the request already tells its service, and plain without a sign
 
-**Location:** `src/internal/notifications/notifications.go` — `presetIsMarkdown` decides per
-preset, `markdownMessage` renders, `markedLines` wraps each anime name in a NUL `nameMark` that
-`batchLines` strips for the plain text; `fireBatch` swaps `{{message}}` per preset. Pinned by
-`TestMarkdownMessage`, `TestPresetIsMarkdown`, `TestFireBatch_MarkdownOnlyForMarkdownPresets`.
+**Location:** `src/internal/notifications/notifications.go` — `presetFormat` reads the dialect,
+`formattedMessage` renders it with a `messageFormat` (`formatMarkdown`, `formatSlack`,
+`formatTelegramMarkdown`, `formatTelegramMarkdownV2`, `formatHTML`), `markedLines` wraps each anime
+name in a NUL `nameMark` that `batchLines` strips for the plain text; `fireBatch` swaps
+`{{message}}` per preset. The built-in presets in `Notifications.svelte` carry the switches. Pinned
+by `TestMarkdownMessage`, `TestFormattedMessage_Dialects`, `TestPresetFormat`,
+`TestFireBatch_MarkdownOnlyForMarkdownPresets`, `TestTestVars_EscapedForTheDialect` (the Test button escapes its message the same way).
 
-**What it looks like:** a header sniff deciding the body's format, and a NUL byte inside the lines.
-Why not always send Markdown, or add a `{{message_markdown}}` variable?
+**What it looks like:** sniffing headers, the body and the URL host to decide the body's format, and
+a NUL byte inside the lines. Why not always send Markdown, or add a `format` field to the preset?
 
 **Why it's right:** the 30-day `unwatched_backlog` digest reached ntfy (Android) as one wall of
-seven sentences; bullets and bold names fix it, but only a service that renders Markdown can show
-them. ntfy renders a plain-text body as Markdown only when the request carries `Markdown: yes`
-(Android app since v1.17.8), so that header is already the preset saying "I render it" — the same
-move as JSON escaping only when the preset declares JSON
-([#47](047-notifications-are-grouped-by-window-and-the-body.md)). The ntfy built-in preset ships with
-the header; an existing ntfy webhook opts in by adding it, nothing else changes. The NUL marker
-lets the renderer bold exactly the name: the rest of the line is escaped (`#I'm Looking For a
-Zombie` would be a heading, `/media/my_anime` italics), and the name's own position differs per
+seven sentences; bullets and bold anime names fix it, but each service renders a different dialect
+or none:
+
+| Service | Sign read | Dialect |
+|---|---|---|
+| ntfy | `Markdown`/`X-Markdown`/`md` header = yes/true/1, or `Content-Type: text/markdown` | Markdown |
+| Telegram | body `"parse_mode"`: `Markdown` / `MarkdownV2` / `HTML` | `*bold*`, `• ` bullets / same with V2 escaping / `<b>` |
+| Pushover | body `"html": 1` | `<b>`, `• ` bullets |
+| Gotify | body extras `"contentType": "text/markdown"` | Markdown |
+| Apprise | body `"format": "markdown"` | Markdown |
+| Discord | URL `discord.com/api/webhooks` (always renders) | Markdown |
+| Slack | URL `hooks.slack.com` (always renders mrkdwn) | `*bold*`, `• ` bullets |
+
+The service already needs the switch to render anything (ntfy ignores Markdown without the header,
+Telegram without `parse_mode`), so the switch is the preset saying "I render this" — the same move
+as JSON escaping only when the preset declares JSON
+([#47](047-notifications-are-grouped-by-window-and-the-body.md)). An existing webhook opts in by
+adding its service's switch; Discord, Slack and the Telegram preset (which always had
+`parse_mode: Markdown`) get it with no edit. The NUL marker lets the renderer bold exactly the name
+and escape the rest (`#I'm Looking For a Zombie` would be a heading, `/media/my_anime` italics —
+and in Telegram an unescaped `_` is a 400 and a lost notification); the name's position differs per
 sentence ("New episodes of X detected"). Alert lines come as finished `Text`; the daemon starts
-every anime alert with the name, so a prefix match on `AnimeName` finds it.
+every anime alert with the name, so a prefix match on `AnimeName` finds it. Telegram's legacy
+Markdown cannot escape inside bold, so a name with `_*`[` goes out escaped and not bold.
+
+The ntfy Android notification shade shows the plain text (ntfy strips the Markdown); the formatting
+shows in the app. Accepted: the shade is still readable, one line per anime.
 
 **Don't "fix" by:**
-- Markdown for every preset: generic webhooks and Pushover/Gotify/Apprise show raw `**`; Slack
-  and Telegram (legacy `Markdown`) use `*single*` for bold and would show `**` too.
-- A separate `{{message_markdown}}` variable: every existing ntfy webhook would need its body
-  edited, and the header still has to be there for ntfy to render it.
-- Dropping the escaping: an anime name with `#`, `*` or `_` breaks the formatting of the line.
+- One dialect for every preset: generic webhooks show raw `**`; Slack and Telegram use `*single*`
+  for bold; Pushover renders HTML, not Markdown.
+- A `format` field on the preset: every existing webhook would need it set, and the service's own
+  switch still has to be in the request for it to render — two things to keep in sync.
+- Dropping the escaping: a name with `#`, `*` or `_` breaks the line, and in Telegram fails the send.
