@@ -102,9 +102,11 @@ func interpolate(template string, vars map[string]string) string {
 // caller does not have them (a "no torrent found" failure has no hash) — and reach the templates
 // as {{anime_id}} / {{torrent_hash}}, blank when unknown.
 //
-// Text, when set, is the item's whole line in {{message}}, used verbatim: the alert events (a
-// vanished library, a crash) are not "EP N of anime X" and don't go through the episode-run
-// grouping. Their title comes from alertTitle.
+// Text, when set, is the item's line in {{message}}, used verbatim: the alert events (a vanished
+// library, a crash) are not "EP N of anime X" and don't go through the episode-run grouping. Their
+// title comes from alertTitle. When AnimeName is set too, Text is the rest of the line AFTER the
+// name (": EP 4 has been waiting…"): the line is the name followed by Text, so each dialect can
+// bold the name without finding it inside a finished sentence (decisions/136).
 //
 // Bytes is the size of the files a leftover_files line is about. The digest's title is their sum,
 // taken in alertTitle over the items a webhook actually gets: a total computed by the caller would
@@ -153,10 +155,10 @@ func episodeCount(items []Episode) int {
 // With N > 1, `anime_name`, `episode`, `reason`, `anime_id` and `torrent_hash` stay EMPTY: there
 // is no single value for them and sending the first item's would make the template lie about the
 // other N-1. Whoever needs to identify the episodes uses `message` or `count`.
-func buildBatchVars(event Event, items []Episode) map[string]string {
+func buildBatchVars(event Event, items []Episode, f messageFormat) map[string]string {
 	vars := map[string]string{
 		"title":        batchTitle(event, items),
-		"message":      strings.Join(batchLines(event, items), "\n"),
+		"message":      formattedMessage(event, items, f),
 		"anime_name":   "",
 		"episode":      "",
 		"reason":       "",
@@ -187,23 +189,8 @@ func buildBatchVars(event Event, items []Episode) map[string]string {
 	return vars
 }
 
-// batchLines is {{message}}: one line per run of consecutive episodes of the same anime with the
-// same reason, so 24 single-episode torrents completing are "Frieren EPs 1-24 downloaded
-// successfully" instead of 24 lines. Episodes are sorted inside each anime before collapsing —
-// organize finishes torrents in whatever order they complete, and 3, 1, 2 is still one run. A pack
-// adds one line naming only the anime, once per anime however many packs it has in the window.
-// Animes keep the order they first appeared in the window. The reason is part of the key: merging
-// two failures with different reasons into one line would report only one of them.
-func batchLines(event Event, items []Episode) []string {
-	lines := markedLines(event, items)
-	for i, line := range lines {
-		lines[i] = strings.ReplaceAll(line, nameMark, "")
-	}
-	return lines
-}
-
 // nameMark wraps the anime name inside a line of markedLines, so formattedMessage can bold
-// the name without guessing where it is; the plain rendering just drops it. A NUL byte never shows
+// the name without guessing where it is; the plain dialect just drops it. A NUL byte never shows
 // up in an anime name or a sentence.
 const nameMark = "\x00"
 
@@ -214,7 +201,15 @@ func markName(name string) string {
 	return nameMark + name + nameMark
 }
 
-// markedLines is batchLines with the anime name of each line wrapped in nameMark.
+// markedLines is {{message}}, one line per run of consecutive episodes of the same anime with the
+// same reason, so 24 single-episode torrents completing are "Frieren EPs 1-24 downloaded
+// successfully" instead of 24 lines. Episodes are sorted inside each anime before collapsing —
+// organize finishes torrents in whatever order they complete, and 3, 1, 2 is still one run. A pack
+// adds one line naming only the anime, once per anime however many packs it has in the window.
+// Animes keep the order they first appeared in the window. The reason is part of the key: merging
+// two failures with different reasons into one line would report only one of them. Each anime
+// name is wrapped in nameMark; formattedMessage renders the lines in a preset's dialect.
+
 func markedLines(event Event, items []Episode) []string {
 	type groupKey struct {
 		animeID int
@@ -238,13 +233,7 @@ func markedLines(event Event, items []Episode) []string {
 	lines := make([]string, 0, len(items))
 	for _, key := range order {
 		if key.text != "" {
-			// The daemon writes the alert lines about an anime starting with its name.
-			name := groups[key][0].AnimeName
-			if name != "" && strings.HasPrefix(key.text, name) {
-				lines = append(lines, markName(name)+strings.TrimPrefix(key.text, name))
-			} else {
-				lines = append(lines, key.text)
-			}
+			lines = append(lines, markName(groups[key][0].AnimeName)+key.text)
 			continue
 		}
 		group := groups[key]
@@ -289,53 +278,51 @@ func markedLines(event Event, items []Episode) []string {
 // name is escaped for the dialect, so "#I'm Looking For a Zombie" is not a heading and a path with
 // underscores is not italics.
 type messageFormat struct {
+	name      string
 	escape    func(string) string
 	boldOpen  string
 	boldClose string
 	bullet    string
-	// canBold is false for a name the dialect can't put inside bold (Telegram's legacy Markdown
-	// has no escaping inside an entity): that name goes out escaped and not bold.
-	canBold func(name string) bool
+	// noBold lists the characters a bold name can't hold in this dialect (Telegram's legacy
+	// Markdown has no escaping inside an entity): such a name goes out escaped and not bold.
+	noBold string
 }
 
-func always(string) bool { return true }
+// htmlEscape is the escaping of Slack's mrkdwn and of HTML: only &, < and >, as entities. Not
+// html.EscapeString: Slack doesn't decode the &#39; it would make of every apostrophe.
+var htmlEscape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace
+
+// backslashEscaper escapes each of chars with a backslash.
+func backslashEscaper(chars string) func(string) string {
+	var pairs []string
+	for _, r := range chars {
+		pairs = append(pairs, string(r), `\`+string(r))
+	}
+	return strings.NewReplacer(pairs...).Replace
+}
 
 var (
-	formatPlain    = messageFormat{}
+	formatPlain    = messageFormat{name: "plain", escape: func(s string) string { return s }}
 	formatMarkdown = messageFormat{
-		escape: strings.NewReplacer(
-			`\`, `\\`, "`", "\\`", `*`, `\*`, `_`, `\_`, `[`, `\[`, `]`, `\]`,
-			`<`, `\<`, `>`, `\>`, `#`, `\#`, `~`, `\~`, `|`, `\|`,
-		).Replace,
-		boldOpen: "**", boldClose: "**", bullet: "- ", canBold: always,
+		name: "markdown", escape: backslashEscaper("\\`*_[]<>#~|"),
+		boldOpen: "**", boldClose: "**", bullet: "- ",
 	}
-	// Slack's mrkdwn: *bold*, no list syntax, and only &, < and > need escaping (as entities).
+	// Slack's mrkdwn: *bold* and no list syntax.
 	formatSlack = messageFormat{
-		escape:   strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace,
-		boldOpen: "*", boldClose: "*", bullet: "• ",
-		canBold: func(name string) bool { return !strings.Contains(name, "*") },
+		name: "slack", escape: htmlEscape,
+		boldOpen: "*", boldClose: "*", bullet: "• ", noBold: "*",
 	}
 	formatTelegramMarkdown = messageFormat{
-		escape:   strings.NewReplacer(`_`, `\_`, `*`, `\*`, "`", "\\`", `[`, `\[`).Replace,
-		boldOpen: "*", boldClose: "*", bullet: "• ",
-		canBold: func(name string) bool { return !strings.ContainsAny(name, "_*`[") },
+		name: "telegram markdown", escape: backslashEscaper("_*`["),
+		boldOpen: "*", boldClose: "*", bullet: "• ", noBold: "_*`[",
 	}
 	formatTelegramMarkdownV2 = messageFormat{
-		escape: func(s string) string {
-			var b strings.Builder
-			for _, r := range s {
-				if strings.ContainsRune("_*[]()~`>#+-=|{}.!\\", r) {
-					b.WriteByte('\\')
-				}
-				b.WriteRune(r)
-			}
-			return b.String()
-		},
-		boldOpen: "*", boldClose: "*", bullet: "• ", canBold: always,
+		name: "telegram markdownv2", escape: backslashEscaper("_*[]()~`>#+-=|{}.!\\"),
+		boldOpen: "*", boldClose: "*", bullet: "• ",
 	}
 	formatHTML = messageFormat{
-		escape:   strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace,
-		boldOpen: "<b>", boldClose: "</b>", bullet: "• ", canBold: always,
+		name: "html", escape: htmlEscape,
+		boldOpen: "<b>", boldClose: "</b>", bullet: "• ",
 	}
 )
 
@@ -349,8 +336,10 @@ func formattedMessage(event Event, items []Episode, f messageFormat) string {
 		}
 		// markedLines wraps each name in a pair of nameMark: the odd parts are the names.
 		for j, part := range strings.Split(line, nameMark) {
-			if j%2 == 1 && f.canBold(part) {
-				b.WriteString(f.boldOpen + f.escape(part) + f.boldClose)
+			if j%2 == 1 && !strings.ContainsAny(part, f.noBold) {
+				b.WriteString(f.boldOpen)
+				b.WriteString(f.escape(part))
+				b.WriteString(f.boldClose)
 			} else {
 				b.WriteString(f.escape(part))
 			}
@@ -891,10 +880,7 @@ func fireBatch(event Event, items []Episode, cfg *files.Config, wait bool) {
 			if len(mine) == 0 {
 				continue
 			}
-			vars := buildBatchVars(event, mine)
-			if f := presetFormat(preset); f.escape != nil {
-				vars["message"] = formattedMessage(event, mine, f)
-			}
+			vars := buildBatchVars(event, mine, presetFormat(preset))
 			wg.Add(1)
 			go func(p files.WebhookPreset) {
 				defer wg.Done()
@@ -931,12 +917,10 @@ var sampleEpisode = Episode{
 // The message is escaped for the preset's dialect like a real one: a Telegram MarkdownV2 preset
 // refuses a bare "." and the Test button would report a failure real sends don't have (decisions/086).
 func testVars(preset files.WebhookPreset) map[string]string {
-	vars := buildBatchVars(DownloadCompleted, []Episode{sampleEpisode})
+	f := presetFormat(preset)
+	vars := buildBatchVars(DownloadCompleted, []Episode{sampleEpisode}, f)
 	vars["title"] = "Test notification"
-	vars["message"] = "This is a test notification from AutoAnimeDownloader. If you can see it, this webhook works."
-	if f := presetFormat(preset); f.escape != nil {
-		vars["message"] = f.escape(vars["message"])
-	}
+	vars["message"] = f.escape("This is a test notification from AutoAnimeDownloader. If you can see it, this webhook works.")
 	return vars
 }
 

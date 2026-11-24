@@ -48,7 +48,7 @@ func TestFireWebhookInterpolatesURLAndBody(t *testing.T) {
 		Body:    "{{anime_name}} EP {{episode}}",
 	}
 
-	vars := buildBatchVars(NewEpisode, []Episode{{AnimeName: "Frieren", Number: 5}})
+	vars := buildBatchVars(NewEpisode, []Episode{{AnimeName: "Frieren", Number: 5}}, formatPlain)
 	fireWebhook(preset, vars)
 
 	if capturedBody != "Frieren EP 5" {
@@ -60,7 +60,7 @@ func TestFireWebhookInterpolatesURLAndBody(t *testing.T) {
 }
 
 func TestBuildVarsDownloadFailedReason(t *testing.T) {
-	vars := buildBatchVars(DownloadFailed, []Episode{{AnimeName: "Frieren", Number: 5, Reason: reasonStalled}})
+	vars := buildBatchVars(DownloadFailed, []Episode{{AnimeName: "Frieren", Number: 5, Reason: reasonStalled}}, formatPlain)
 	if vars["reason"] != reasonStalled {
 		t.Fatalf("reason var = %q", vars["reason"])
 	}
@@ -387,7 +387,7 @@ func TestFireWebhook_StripsNewlinesFromHeaders(t *testing.T) {
 	fireWebhook(preset, buildBatchVars(DownloadCompleted, []Episode{
 		{AnimeName: "Re:ZERO", Number: 12},
 		{AnimeName: "Frieren", Number: 5},
-	}))
+	}, formatPlain))
 
 	select {
 	case title := <-received:
@@ -469,7 +469,7 @@ func TestBatchLines_CollapsesConsecutiveEpisodes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := batchLines(tt.event, tt.items)
+			got := plainLines(tt.event, tt.items)
 			if strings.Join(got, "\n") != strings.Join(tt.want, "\n") {
 				t.Errorf("lines:\n got: %q\nwant: %q", got, tt.want)
 			}
@@ -480,7 +480,7 @@ func TestBatchLines_CollapsesConsecutiveEpisodes(t *testing.T) {
 // TestBuildBatchVars_AnimeIDAndTorrentHash: filled for a single item, blank for N items (no single
 // value), and blank when the caller has no id rather than a misleading "0".
 func TestBuildBatchVars_AnimeIDAndTorrentHash(t *testing.T) {
-	one := buildBatchVars(DownloadCompleted, []Episode{{AnimeID: 154587, AnimeName: "Frieren", Number: 5, TorrentHash: "abc"}})
+	one := buildBatchVars(DownloadCompleted, []Episode{{AnimeID: 154587, AnimeName: "Frieren", Number: 5, TorrentHash: "abc"}}, formatPlain)
 	if one["anime_id"] != "154587" || one["torrent_hash"] != "abc" {
 		t.Errorf("single item: anime_id=%q torrent_hash=%q", one["anime_id"], one["torrent_hash"])
 	}
@@ -488,12 +488,12 @@ func TestBuildBatchVars_AnimeIDAndTorrentHash(t *testing.T) {
 	many := buildBatchVars(DownloadCompleted, []Episode{
 		{AnimeID: 154587, AnimeName: "Frieren", Number: 5, TorrentHash: "abc"},
 		{AnimeID: 154587, AnimeName: "Frieren", Number: 6, TorrentHash: "def"},
-	})
+	}, formatPlain)
 	if many["anime_id"] != "" || many["torrent_hash"] != "" {
 		t.Errorf("N items must leave them blank: anime_id=%q torrent_hash=%q", many["anime_id"], many["torrent_hash"])
 	}
 
-	noID := buildBatchVars(DownloadFailed, []Episode{{AnimeName: "Frieren", Number: 5}})
+	noID := buildBatchVars(DownloadFailed, []Episode{{AnimeName: "Frieren", Number: 5}}, formatPlain)
 	if noID["anime_id"] != "" {
 		t.Errorf("unknown id must be blank, got %q", noID["anime_id"])
 	}
@@ -538,7 +538,7 @@ func TestNotifyAll_WindowZeroFiresOnePerItem(t *testing.T) {
 // TestBatchLines_PackNamesOnlyTheAnime: in a window, a pack is one line naming the anime, next to
 // the runs of the anime's single-episode torrents.
 func TestBatchLines_PackNamesOnlyTheAnime(t *testing.T) {
-	got := batchLines(DownloadCompleted, []Episode{
+	got := plainLines(DownloadCompleted, []Episode{
 		{AnimeID: 1, AnimeName: "Frieren", Number: 1, PackSize: 12},
 		{AnimeID: 1, AnimeName: "Frieren", Number: 13},
 		{AnimeID: 2, AnimeName: "Dandadan", Number: 1, PackSize: 12},
@@ -641,7 +641,7 @@ func TestFireWebhook_ErrorDoesNotLeakURLPath(t *testing.T) {
 // event's own, never "N episodes ...".
 func TestAlertItems_TextIsTheLineAndTitleIsTheEvent(t *testing.T) {
 	items := []Episode{{Text: "/media/anime is gone or was replaced. 3 episodes will be downloaded again."}}
-	vars := buildBatchVars(LibraryMissing, items)
+	vars := buildBatchVars(LibraryMissing, items, formatPlain)
 	if vars["title"] != "Library folder is gone" {
 		t.Errorf("title = %q", vars["title"])
 	}
@@ -653,7 +653,7 @@ func TestAlertItems_TextIsTheLineAndTitleIsTheEvent(t *testing.T) {
 	}
 
 	two := append(items, Episode{Text: "second line"})
-	if got := buildBatchVars(LibraryMissing, two); got["message"] != items[0].Text+"\nsecond line" || got["title"] != "Library folder is gone" {
+	if got := buildBatchVars(LibraryMissing, two, formatPlain); got["message"] != items[0].Text+"\nsecond line" || got["title"] != "Library folder is gone" {
 		t.Errorf("two alert items: title %q, message %q", got["title"], got["message"])
 	}
 }
@@ -695,8 +695,8 @@ func TestFireBatch_LeftoverTitleIsTheFilteredTotal(t *testing.T) {
 		hook("alice", srvAlice.URL, "anilist:alice"),
 	}}}
 	NotifyAll(cfg, LeftoverFiles, []Episode{
-		{AnimeID: 1, AnimeName: "Dandadan", Text: "Dandadan line", Bytes: 3 << 30},
-		{AnimeID: 2, AnimeName: "Frieren", Text: "Frieren line", Bytes: 1 << 29},
+		{AnimeID: 1, AnimeName: "Dandadan", Text: " line", Bytes: 3 << 30},
+		{AnimeID: 2, AnimeName: "Frieren", Text: " line", Bytes: 1 << 29},
 	})
 
 	if got := drain(all, 1, time.Second); len(got) != 1 || got[0] != "3.5 GB of watched anime still on disk|Dandadan line\nFrieren line" {
@@ -712,8 +712,8 @@ func TestFireBatch_LeftoverTitleIsTheFilteredTotal(t *testing.T) {
 const reasonStalled = "stalled: no peers for 1h0m"
 
 var digestItems = []Episode{
-	{AnimeID: 1, AnimeName: "#I'm Looking For a Zombie", Text: "#I'm Looking For a Zombie: EP 4 has been waiting for 30 days."},
-	{AnimeID: 2, AnimeName: "Ranma1/2", Text: "Ranma1/2: EP 4 has been waiting for 30 days."},
+	{AnimeID: 1, AnimeName: "#I'm Looking For a Zombie", Text: ": EP 4 has been waiting for 30 days."},
+	{AnimeID: 2, AnimeName: "Ranma1/2", Text: ": EP 4 has been waiting for 30 days."},
 }
 
 // A preset that declares Markdown gets the anime names in bold and, with more than one line, a
@@ -744,8 +744,8 @@ func TestMarkdownMessage(t *testing.T) {
 // Each dialect bolds the names its own way and escapes the rest by its own rules.
 func TestFormattedMessage_Dialects(t *testing.T) {
 	items := []Episode{
-		{AnimeID: 1, AnimeName: "Frieren & Co", Text: "Frieren & Co: EP 4 is <late>."},
-		{AnimeID: 2, AnimeName: "my_anime", Text: "my_anime: EP 1 (2.0 GB)."},
+		{AnimeID: 1, AnimeName: "Frieren & Co", Text: ": EP 4 is <late>."},
+		{AnimeID: 2, AnimeName: "my_anime", Text: ": EP 1 (2.0 GB)."},
 	}
 	for name, tt := range map[string]struct {
 		f    messageFormat
@@ -763,9 +763,6 @@ func TestFormattedMessage_Dialects(t *testing.T) {
 }
 
 func TestPresetFormat(t *testing.T) {
-	is := func(a, b messageFormat) bool {
-		return a.boldOpen == b.boldOpen && a.bullet == b.bullet && (a.escape == nil) == (b.escape == nil)
-	}
 	for name, tt := range map[string]struct {
 		preset files.WebhookPreset
 		want   messageFormat
@@ -785,8 +782,8 @@ func TestPresetFormat(t *testing.T) {
 		"generic json":      {files.WebhookPreset{URL: "https://example.com/hook", Body: `{"text":"{{message}}"}`}, formatPlain},
 		"discord lookalike": {files.WebhookPreset{URL: "https://example.com/api/webhooks/discord.com"}, formatPlain},
 	} {
-		if got := presetFormat(tt.preset); !is(got, tt.want) {
-			t.Errorf("%s: got bold %q bullet %q", name, got.boldOpen, got.bullet)
+		if got := presetFormat(tt.preset); got.name != tt.want.name {
+			t.Errorf("%s: got %s, want %s", name, got.name, tt.want.name)
 		}
 	}
 }
@@ -819,4 +816,9 @@ func TestTestVars_EscapedForTheDialect(t *testing.T) {
 	if plain := testVars(files.WebhookPreset{}); strings.Contains(plain["message"], `\`) {
 		t.Errorf("plain test message got escaped: %q", plain["message"])
 	}
+}
+
+// plainLines is {{message}} in the plain dialect, split into its lines.
+func plainLines(event Event, items []Episode) []string {
+	return strings.Split(formattedMessage(event, items, formatPlain), "\n")
 }

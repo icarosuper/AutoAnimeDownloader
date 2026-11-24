@@ -322,7 +322,7 @@ func trackEpisodeLimit(s *notifications.AlertState, limits []Issue, seeding bool
 		items = append(items, notifications.Episode{
 			AnimeID:   l.AnimeID,
 			AnimeName: l.AnimeName,
-			Text:      fmt.Sprintf("%s: %s downloaded, %d more waiting for you to watch.", l.AnimeName, plural(l.Downloaded, "episode"), l.Pending),
+			Text:      fmt.Sprintf(": %s downloaded, %d more waiting for you to watch.", plural(l.Downloaded, "episode"), l.Pending),
 		})
 	}
 	slices.Sort(current)
@@ -522,7 +522,7 @@ func trackSeasonComplete(s *notifications.AlertState, animes []anilist.MediaList
 		items = append(items, notifications.Episode{
 			AnimeID:   a.Media.Id,
 			AnimeName: name,
-			Text:      fmt.Sprintf("%s is complete: %s ready to watch.", name, plural(total-a.Progress, "episode")),
+			Text:      fmt.Sprintf(" is complete: %s ready to watch.", plural(total-a.Progress, "episode")),
 		})
 	}
 	return items
@@ -558,7 +558,7 @@ func trackUnwatchedBacklog(s *notifications.AlertState, animes []anilist.MediaLi
 		items = append(items, notifications.Episode{
 			AnimeID:   a.Media.Id,
 			AnimeName: name,
-			Text: fmt.Sprintf("%s: EP %d has been waiting for %d days (%s unwatched, %s).", name, a.Progress+1,
+			Text: fmt.Sprintf(": EP %d has been waiting for %d days (%s unwatched, %s).", a.Progress+1,
 				int(now.Sub(next.DownloadDate)/(24*time.Hour)), plural(len(unwatched), "episode"), notifications.Gigabytes(librarySize(unwatched))),
 		})
 	}
@@ -654,10 +654,11 @@ func leftoverDigest(s *notifications.AlertState, animes []anilist.MediaList, wat
 	for _, id := range ids {
 		g := groups[id]
 		size := librarySize(g.records)
-		line := fmt.Sprintf("%s: %s watched (%s)", g.name, plural(len(g.records), "episode"), notifications.Gigabytes(size))
+		line := fmt.Sprintf(": %s watched (%s)", plural(len(g.records), "episode"), notifications.Gigabytes(size))
 		if g.offList {
-			line = fmt.Sprintf("%s: left your lists, %s (%s)", g.name, plural(len(g.records), "episode"), notifications.Gigabytes(size))
+			line = fmt.Sprintf(": left your lists, %s (%s)", plural(len(g.records), "episode"), notifications.Gigabytes(size))
 		}
+		// Text is the line after the name: notifications puts the name in front (decisions/136).
 		items = append(items, notifications.Episode{AnimeID: id, AnimeName: g.name, Text: line, Bytes: size})
 	}
 	s.LeftoverLastDigest = now
