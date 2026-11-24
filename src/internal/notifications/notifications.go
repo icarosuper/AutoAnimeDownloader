@@ -209,7 +209,6 @@ func markName(name string) string {
 // Animes keep the order they first appeared in the window. The reason is part of the key: merging
 // two failures with different reasons into one line would report only one of them. Each anime
 // name is wrapped in nameMark; formattedMessage renders the lines in a preset's dialect.
-
 func markedLines(event Event, items []Episode) []string {
 	type groupKey struct {
 		animeID int
@@ -357,6 +356,9 @@ func formattedMessage(event Event, items []Episode, f messageFormat) string {
 //   - Pushover: "html": 1 in the body
 //   - Gotify: "contentType": "text/markdown" in the body's extras; Apprise: "format": "markdown"
 //   - Discord and Slack: their webhook URL (both always render)
+// reDiscordWebhookPath matches /api/webhooks/ and the versioned /api/v10/webhooks/.
+var reDiscordWebhookPath = regexp.MustCompile(`^/api/(v\d+/)?webhooks/`)
+
 func presetFormat(preset files.WebhookPreset) messageFormat {
 	for k, v := range preset.Headers {
 		value := strings.ToLower(strings.TrimSpace(v))
@@ -372,17 +374,19 @@ func presetFormat(preset files.WebhookPreset) messageFormat {
 		}
 	}
 
+	// Telegram takes parse_mode in a JSON body, a form body or the URL's query.
 	body := strings.ToLower(strings.Join(strings.Fields(preset.Body), ""))
-	switch {
-	case strings.Contains(body, `"parse_mode":"markdownv2"`):
+	switch params := body + " " + strings.ToLower(preset.URL); {
+	case strings.Contains(params, `"parse_mode":"markdownv2"`), strings.Contains(params, "parse_mode=markdownv2"):
 		return formatTelegramMarkdownV2
-	case strings.Contains(body, `"parse_mode":"markdown"`):
+	case strings.Contains(params, `"parse_mode":"markdown"`), strings.Contains(params, "parse_mode=markdown"):
 		return formatTelegramMarkdown
-	case strings.Contains(body, `"parse_mode":"html"`):
+	case strings.Contains(params, `"parse_mode":"html"`), strings.Contains(params, "parse_mode=html"):
 		return formatHTML
 	case strings.Contains(body, `"html":1`), strings.Contains(body, `"html":"1"`):
 		return formatHTML
-	case strings.Contains(body, `"contenttype":"text/markdown"`), strings.Contains(body, `"format":"markdown"`):
+	case strings.Contains(body, `"contenttype":"text/markdown"`), strings.Contains(body, `"format":"markdown"`),
+		strings.Contains(body, `"markdown":true`): // ntfy's JSON publishing
 		return formatMarkdown
 	}
 
@@ -390,9 +394,11 @@ func presetFormat(preset files.WebhookPreset) messageFormat {
 		host := strings.ToLower(u.Hostname())
 		switch {
 		case (host == "discord.com" || host == "discordapp.com" || strings.HasSuffix(host, ".discord.com")) &&
-			strings.HasPrefix(u.Path, "/api/webhooks"):
+			reDiscordWebhookPath.MatchString(u.Path):
 			return formatMarkdown
-		case host == "hooks.slack.com":
+		// Only incoming webhooks render mrkdwn: Workflow Builder's /triggers/ and /workflows/ hand
+		// the text to plain-text steps.
+		case host == "hooks.slack.com" && strings.HasPrefix(u.Path, "/services/"):
 			return formatSlack
 		}
 	}
@@ -579,6 +585,22 @@ func escapeVarsForJSON(vars map[string]string) map[string]string {
 	return escaped
 }
 
+// escapeVarsForDialect escapes every variable but {{message}} (already rendered in the dialect by
+// formattedMessage) for the preset's dialect. Body only, like the JSON escaping: the body is what
+// the service parses as Markdown or HTML — a Telegram MarkdownV2 body `*{{title}}*` refuses the
+// "." of "3.5 GB of watched anime still on disk" — while ntfy's title travels in a plain header
+// where an escape would show up as a backslash.
+func escapeVarsForDialect(vars map[string]string, f messageFormat) map[string]string {
+	escaped := make(map[string]string, len(vars))
+	for k, v := range vars {
+		if k != "message" {
+			v = f.escape(v)
+		}
+		escaped[k] = v
+	}
+	return escaped
+}
+
 func presetIsJSON(preset files.WebhookPreset) bool {
 	for k, v := range preset.Headers {
 		if strings.EqualFold(k, "Content-Type") && strings.Contains(strings.ToLower(v), "json") {
@@ -598,9 +620,9 @@ type RenderedWebhook struct {
 }
 
 func renderWebhook(preset files.WebhookPreset, vars map[string]string) RenderedWebhook {
-	bodyVars := vars
+	bodyVars := escapeVarsForDialect(vars, presetFormat(preset))
 	if presetIsJSON(preset) {
-		bodyVars = escapeVarsForJSON(vars)
+		bodyVars = escapeVarsForJSON(bodyVars)
 	}
 	headers := make(map[string]string, len(preset.Headers))
 	for k, v := range preset.Headers {

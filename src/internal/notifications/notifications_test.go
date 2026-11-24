@@ -767,20 +767,25 @@ func TestPresetFormat(t *testing.T) {
 		preset files.WebhookPreset
 		want   messageFormat
 	}{
-		"ntfy header":       {files.WebhookPreset{Headers: map[string]string{"Markdown": "yes"}}, formatMarkdown},
-		"ntfy x-markdown":   {files.WebhookPreset{Headers: map[string]string{"X-Markdown": "1"}}, formatMarkdown},
-		"ntfy header off":   {files.WebhookPreset{Headers: map[string]string{"Markdown": "no"}}, formatPlain},
-		"text/markdown":     {files.WebhookPreset{Headers: map[string]string{"Content-Type": "text/markdown"}}, formatMarkdown},
-		"discord":           {files.WebhookPreset{URL: "https://discord.com/api/webhooks/1/x"}, formatMarkdown},
-		"slack":             {files.WebhookPreset{URL: "https://hooks.slack.com/services/x"}, formatSlack},
-		"telegram markdown": {files.WebhookPreset{Body: `{"text":"{{message}}","parse_mode":"Markdown"}`}, formatTelegramMarkdown},
-		"telegram v2":       {files.WebhookPreset{Body: `{"text":"{{message}}", "parse_mode": "MarkdownV2"}`}, formatTelegramMarkdownV2},
-		"telegram html":     {files.WebhookPreset{Body: `{"parse_mode":"HTML"}`}, formatHTML},
-		"pushover html":     {files.WebhookPreset{Body: `{"message":"{{message}}","html":1}`}, formatHTML},
-		"gotify markdown":   {files.WebhookPreset{Body: `{"extras":{"client::display":{"contentType":"text/markdown"}}}`}, formatMarkdown},
-		"apprise markdown":  {files.WebhookPreset{Body: `{"body":"{{message}}","format":"markdown"}`}, formatMarkdown},
-		"generic json":      {files.WebhookPreset{URL: "https://example.com/hook", Body: `{"text":"{{message}}"}`}, formatPlain},
-		"discord lookalike": {files.WebhookPreset{URL: "https://example.com/api/webhooks/discord.com"}, formatPlain},
+		"ntfy header":        {files.WebhookPreset{Headers: map[string]string{"Markdown": "yes"}}, formatMarkdown},
+		"ntfy x-markdown":    {files.WebhookPreset{Headers: map[string]string{"X-Markdown": "1"}}, formatMarkdown},
+		"ntfy header off":    {files.WebhookPreset{Headers: map[string]string{"Markdown": "no"}}, formatPlain},
+		"text/markdown":      {files.WebhookPreset{Headers: map[string]string{"Content-Type": "text/markdown"}}, formatMarkdown},
+		"discord":            {files.WebhookPreset{URL: "https://discord.com/api/webhooks/1/x"}, formatMarkdown},
+		"slack":              {files.WebhookPreset{URL: "https://hooks.slack.com/services/x"}, formatSlack},
+		"telegram markdown":  {files.WebhookPreset{Body: `{"text":"{{message}}","parse_mode":"Markdown"}`}, formatTelegramMarkdown},
+		"telegram v2":        {files.WebhookPreset{Body: `{"text":"{{message}}", "parse_mode": "MarkdownV2"}`}, formatTelegramMarkdownV2},
+		"telegram html":      {files.WebhookPreset{Body: `{"parse_mode":"HTML"}`}, formatHTML},
+		"pushover html":      {files.WebhookPreset{Body: `{"message":"{{message}}","html":1}`}, formatHTML},
+		"gotify markdown":    {files.WebhookPreset{Body: `{"extras":{"client::display":{"contentType":"text/markdown"}}}`}, formatMarkdown},
+		"apprise markdown":   {files.WebhookPreset{Body: `{"body":"{{message}}","format":"markdown"}`}, formatMarkdown},
+		"generic json":       {files.WebhookPreset{URL: "https://example.com/hook", Body: `{"text":"{{message}}"}`}, formatPlain},
+		"discord lookalike":  {files.WebhookPreset{URL: "https://example.com/api/webhooks/discord.com"}, formatPlain},
+		"discord versioned":  {files.WebhookPreset{URL: "https://discord.com/api/v10/webhooks/1/x"}, formatMarkdown},
+		"slack workflow":     {files.WebhookPreset{URL: "https://hooks.slack.com/triggers/T0/1/x"}, formatPlain},
+		"telegram url query": {files.WebhookPreset{URL: "https://api.telegram.org/botX/sendMessage?parse_mode=MarkdownV2&text={{message}}"}, formatTelegramMarkdownV2},
+		"telegram form body": {files.WebhookPreset{Body: "chat_id=1&parse_mode=HTML&text={{message}}"}, formatHTML},
+		"ntfy json":          {files.WebhookPreset{Body: `{"topic":"x","message":"{{message}}","markdown":true}`}, formatMarkdown},
 	} {
 		if got := presetFormat(tt.preset); got.name != tt.want.name {
 			t.Errorf("%s: got %s, want %s", name, got.name, tt.want.name)
@@ -821,4 +826,19 @@ func TestTestVars_EscapedForTheDialect(t *testing.T) {
 // plainLines is {{message}} in the plain dialect, split into its lines.
 func plainLines(event Event, items []Episode) []string {
 	return strings.Split(formattedMessage(event, items, formatPlain), "\n")
+}
+
+// The other variables are escaped for the dialect in the body, where the service parses them, and
+// left alone in the headers: ntfy's title header is plain text.
+func TestRenderWebhook_EscapesVarsInTheBodyOnly(t *testing.T) {
+	vars := map[string]string{"title": "3.5 GB of watched anime still on disk", "message": "already \\. formatted"}
+	v2 := files.WebhookPreset{Method: "POST", Headers: map[string]string{"Content-Type": "application/json", "X-Title": "{{title}}"},
+		Body: `{"text":"*{{title}}*\n{{message}}","parse_mode":"MarkdownV2"}`}
+	got := renderWebhook(v2, vars)
+	if !strings.Contains(got.Body, `3\\.5 GB`) || !strings.Contains(got.Body, `already \\. formatted`) {
+		t.Errorf("body = %s", got.Body)
+	}
+	if got.Headers["X-Title"] != vars["title"] {
+		t.Errorf("header got escaped: %q", got.Headers["X-Title"])
+	}
 }

@@ -18,13 +18,13 @@ or none:
 
 | Service | Sign read | Dialect |
 |---|---|---|
-| ntfy | `Markdown`/`X-Markdown`/`md` header = yes/true/1, or `Content-Type: text/markdown` | Markdown |
-| Telegram | body `"parse_mode"`: `Markdown` / `MarkdownV2` / `HTML` | `*bold*`, `• ` bullets / same with V2 escaping / `<b>` |
+| ntfy | `Markdown`/`X-Markdown`/`md` header = yes/true/1, `Content-Type: text/markdown`, or `"markdown": true` in a JSON body | Markdown |
+| Telegram | `parse_mode` in a JSON body, a form body or the URL query: `Markdown` / `MarkdownV2` / `HTML` | `*bold*`, `• ` bullets / same with V2 escaping / `<b>` |
 | Pushover | body `"html": 1` | `<b>`, `• ` bullets |
 | Gotify | body extras `"contentType": "text/markdown"` | Markdown |
 | Apprise | body `"format": "markdown"` | Markdown |
-| Discord | URL `discord.com/api/webhooks` (always renders) | Markdown |
-| Slack | URL `hooks.slack.com` (always renders mrkdwn) | `*bold*`, `• ` bullets |
+| Discord | URL `discord.com/api/webhooks/` or `/api/v<N>/webhooks/` (always renders) | Markdown |
+| Slack | URL `hooks.slack.com/services/` (incoming webhooks render mrkdwn; Workflow Builder's `/triggers/` don't) | `*bold*`, `• ` bullets |
 
 The service already needs the switch to render anything (ntfy ignores Markdown without the header,
 Telegram without `parse_mode`), so the switch is the preset saying "I render this" — the same move
@@ -38,6 +38,11 @@ sentence ("New episodes of X detected"). An alert about an anime carries the nam
 only the rest of its line in `Text` (`": EP 4 has been waiting…"`); the line is the name followed by
 `Text`, so no sentence has to be searched for the name. Telegram's legacy
 Markdown cannot escape inside bold, so a name with `_*`[` goes out escaped and not bold.
+
+The other variables (`{{title}}`, `{{anime_name}}`, `{{reason}}`…) are escaped for the dialect too,
+**in the body only** (`escapeVarsForDialect`, before the JSON escaping): Telegram MarkdownV2 refuses
+the "." of the title "3.5 GB of watched anime still on disk" in `*{{title}}*`, while ntfy's title
+travels in a plain header where an escape would show as a backslash.
 
 The ntfy Android notification shade shows the plain text (ntfy strips the Markdown); the formatting
 shows in the app. Accepted: the shade is still readable, one line per anime.
