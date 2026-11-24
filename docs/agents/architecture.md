@@ -718,7 +718,10 @@ Only the web form (`Notifications.svelte`, `nameTaken`) refuses a name that is a
 backend does not validate it, so `config set` can still save two webhooks with the same name.
 
 Notifications are grouped by window, and JSON escaping happens **only in the body and only when the
-preset declares `Content-Type: application/json`** (decisions/047).
+preset declares `Content-Type: application/json`** (decisions/047). Likewise `{{message}}` is
+Markdown (bold anime names, a bullet per line when there are several) **only when the preset
+declares Markdown** in a header, ntfy-style (`Markdown: yes`) —
+[decisions/136](decisions/136-a-webhooks-message-is-markdown-only-when-its.md).
 Header values have `\n`/`\r` stripped: `net/http` rejects the whole request with them, and ntfy
 uses a header for the title.
 

@@ -710,3 +710,66 @@ func TestFireBatch_LeftoverTitleIsTheFilteredTotal(t *testing.T) {
 // reasonStalled is the text HandleTorrentFailure passes for a stalled torrent — any free-text
 // reason goes through the templates the same way.
 const reasonStalled = "stalled: no peers for 1h0m"
+
+// A preset that declares Markdown gets the anime names in bold and, with more than one line, a
+// bullet list; the special characters of a name are escaped so "#I'm..." is not a heading.
+func TestMarkdownMessage(t *testing.T) {
+	one := markdownMessage(DownloadCompleted, []Episode{{AnimeID: 1, AnimeName: "Frieren", Number: 8}})
+	if one != "**Frieren** EP 8 downloaded successfully" {
+		t.Errorf("one line = %q", one)
+	}
+
+	digest := markdownMessage(UnwatchedBacklog, []Episode{
+		{AnimeID: 1, AnimeName: "#I'm Looking For a Zombie", Text: "#I'm Looking For a Zombie: EP 4 has been waiting for 30 days."},
+		{AnimeID: 2, AnimeName: "Ranma1/2", Text: "Ranma1/2: EP 4 has been waiting for 30 days."},
+	})
+	want := "- **\\#I'm Looking For a Zombie**: EP 4 has been waiting for 30 days.\n- **Ranma1/2**: EP 4 has been waiting for 30 days."
+	if digest != want {
+		t.Errorf("digest =\n%q\nwant\n%q", digest, want)
+	}
+
+	pack := markdownMessage(NewEpisode, []Episode{{AnimeID: 1, AnimeName: "Frieren", PackSize: 12}})
+	if pack != "New episodes of **Frieren** detected, starting download" {
+		t.Errorf("pack = %q", pack)
+	}
+
+	alert := markdownMessage(LibraryMissing, []Episode{{Text: "/media/my_anime is gone"}})
+	if alert != `/media/my\_anime is gone` {
+		t.Errorf("alert without a name = %q", alert)
+	}
+}
+
+func TestPresetIsMarkdown(t *testing.T) {
+	for headers, want := range map[[2]string]bool{
+		{"Markdown", "yes"}:                  true,
+		{"X-Markdown", "1"}:                  true,
+		{"md", "TRUE"}:                       true,
+		{"Content-Type", "text/markdown"}:    true,
+		{"Markdown", "no"}:                   false,
+		{"Content-Type", "application/json"}: false,
+	} {
+		got := presetIsMarkdown(files.WebhookPreset{Headers: map[string]string{headers[0]: headers[1]}})
+		if got != want {
+			t.Errorf("%s: %s → %v, want %v", headers[0], headers[1], got, want)
+		}
+	}
+}
+
+// Only the Markdown preset gets the Markdown body; the plain one keeps the plain text.
+func TestFireBatch_MarkdownOnlyForMarkdownPresets(t *testing.T) {
+	srvMD, md := collector(t)
+	srvPlain, plain := collector(t)
+	cfg := &files.Config{Notifications: files.NotificationsConfig{Webhooks: []files.WebhookPreset{
+		{Name: "ntfy", URL: srvMD.URL, Method: "POST", Headers: map[string]string{"Markdown": "yes"}, Body: "{{message}}", Events: []string{"download_completed"}},
+		{Name: "plain", URL: srvPlain.URL, Method: "POST", Body: "{{message}}", Events: []string{"download_completed"}},
+	}}}
+	items := []Episode{{AnimeID: 1, AnimeName: "Frieren", Number: 1}, {AnimeID: 2, AnimeName: "Dandadan", Number: 3}}
+	fireBatch(DownloadCompleted, items, cfg, true)
+
+	if got := drain(md, 1, 2*time.Second); len(got) != 1 || got[0] != "- **Frieren** EP 1 downloaded successfully\n- **Dandadan** EP 3 downloaded successfully" {
+		t.Errorf("markdown preset got %q", got)
+	}
+	if got := drain(plain, 1, 2*time.Second); len(got) != 1 || got[0] != "Frieren EP 1 downloaded successfully\nDandadan EP 3 downloaded successfully" {
+		t.Errorf("plain preset got %q", got)
+	}
+}

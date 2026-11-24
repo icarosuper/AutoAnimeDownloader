@@ -195,6 +195,27 @@ func buildBatchVars(event Event, items []Episode) map[string]string {
 // Animes keep the order they first appeared in the window. The reason is part of the key: merging
 // two failures with different reasons into one line would report only one of them.
 func batchLines(event Event, items []Episode) []string {
+	lines := markedLines(event, items)
+	for i, line := range lines {
+		lines[i] = strings.ReplaceAll(line, nameMark, "")
+	}
+	return lines
+}
+
+// nameMark wraps the anime name inside a line of markedLines, so the Markdown rendering can bold
+// the name without guessing where it is; the plain rendering just drops it. A NUL byte never shows
+// up in an anime name or a sentence.
+const nameMark = "\x00"
+
+func markName(name string) string {
+	if name == "" {
+		return ""
+	}
+	return nameMark + name + nameMark
+}
+
+// markedLines is batchLines with the anime name of each line wrapped in nameMark.
+func markedLines(event Event, items []Episode) []string {
 	type groupKey struct {
 		animeID int
 		name    string // only when there is no id: an id already identifies the anime
@@ -217,7 +238,13 @@ func batchLines(event Event, items []Episode) []string {
 	lines := make([]string, 0, len(items))
 	for _, key := range order {
 		if key.text != "" {
-			lines = append(lines, key.text)
+			// The daemon writes the alert lines about an anime starting with its name.
+			name := groups[key][0].AnimeName
+			if name != "" && strings.HasPrefix(key.text, name) {
+				lines = append(lines, markName(name)+strings.TrimPrefix(key.text, name))
+			} else {
+				lines = append(lines, key.text)
+			}
 			continue
 		}
 		group := groups[key]
@@ -232,7 +259,7 @@ func batchLines(event Event, items []Episode) []string {
 			}
 		}
 		if hasPack {
-			_, message := packStrings(first.AnimeName, event, first.Reason)
+			_, message := packStrings(markName(first.AnimeName), event, first.Reason)
 			lines = append(lines, message)
 		}
 		if len(numbers) == 0 {
@@ -246,7 +273,7 @@ func batchLines(event Event, items []Episode) []string {
 			if i < len(numbers) && numbers[i] == numbers[i-1]+1 {
 				continue
 			}
-			_, message := eventStrings(first.AnimeName, start, numbers[i-1], event, first.Reason)
+			_, message := eventStrings(markName(first.AnimeName), start, numbers[i-1], event, first.Reason)
 			lines = append(lines, message)
 			if i < len(numbers) {
 				start = numbers[i]
@@ -254,6 +281,48 @@ func batchLines(event Event, items []Episode) []string {
 		}
 	}
 	return lines
+}
+
+// markdownMessage is {{message}} for a preset that declared Markdown (presetIsMarkdown, decisions/136): the anime
+// names in bold and, with more than one line, each line a bullet — a digest of seven animes read
+// as one wall of text on the phone. The rest of each line is escaped, so a name such as
+// "#I'm Looking For a Zombie" or a path with underscores does not turn into a heading or italics.
+func markdownMessage(event Event, items []Episode) string {
+	lines := markedLines(event, items)
+	for i, line := range lines {
+		line = strings.ReplaceAll(markdownEscaper.Replace(line), nameMark, "**")
+		if len(lines) > 1 {
+			line = "- " + line
+		}
+		lines[i] = line
+	}
+	return strings.Join(lines, "\n")
+}
+
+var markdownEscaper = strings.NewReplacer(
+	`\`, `\\`, "`", "\\`", `*`, `\*`, `_`, `\_`, `[`, `\[`, `]`, `\]`,
+	`<`, `\<`, `>`, `\>`, `#`, `\#`, `~`, `\~`, `|`, `\|`,
+)
+
+// presetIsMarkdown reports whether the preset asks its service to render Markdown, the way ntfy
+// takes it: an X-Markdown / Markdown / md header set to yes, true or 1, or Content-Type
+// text/markdown. Every other preset keeps the plain {{message}}: asterisks would show up as is in
+// a service that does not render them, and Discord, Slack and Telegram each speak a different dialect.
+func presetIsMarkdown(preset files.WebhookPreset) bool {
+	for k, v := range preset.Headers {
+		value := strings.ToLower(strings.TrimSpace(v))
+		switch strings.ToLower(k) {
+		case "x-markdown", "markdown", "md":
+			if value == "yes" || value == "true" || value == "1" {
+				return true
+			}
+		case "content-type":
+			if strings.Contains(value, "text/markdown") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func batchTitle(event Event, items []Episode) string {
@@ -738,6 +807,9 @@ func fireBatch(event Event, items []Episode, cfg *files.Config, wait bool) {
 				continue
 			}
 			vars := buildBatchVars(event, mine)
+			if presetIsMarkdown(preset) {
+				vars["message"] = markdownMessage(event, mine)
+			}
 			wg.Add(1)
 			go func(p files.WebhookPreset) {
 				defer wg.Done()
