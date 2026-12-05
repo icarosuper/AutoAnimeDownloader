@@ -226,6 +226,8 @@ func (s *Server) Start() error {
 func (s *Server) StartDaemonLoop() error {
 	configs, err := s.FileManager.LoadConfigs()
 	if err != nil {
+		// No pass will run to report it, and a daemon that is just "stopped" doesn't say why.
+		s.State.SetLastCheckError(daemon.ConfigPassError(err))
 		return err
 	}
 

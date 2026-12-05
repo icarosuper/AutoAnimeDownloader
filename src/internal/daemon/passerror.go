@@ -1,6 +1,9 @@
 package daemon
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 // Causes of an aborted pass. They are CODES the frontend translates — the same boundary
 // lib/domain/checkIssue.ts already holds: the backend sends a code, the frontend builds the
@@ -30,6 +33,12 @@ var (
 	errCauseMAL     = errors.New("myanimelist")
 	errCauseStorage = errors.New("app data")
 )
+
+// ConfigPassError wraps a config failure found outside a pass (the loop that could not start), so
+// it carries the same code as the one a pass reports.
+func ConfigPassError(err error) error {
+	return fmt.Errorf("%w: %w", errCauseConfig, err)
+}
 
 // passErrorCode translates an aborted pass's error into the code the frontend understands.
 func passErrorCode(err error) string {

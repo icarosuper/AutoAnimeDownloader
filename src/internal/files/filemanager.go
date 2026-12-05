@@ -5,6 +5,7 @@ import (
 	"AutoAnimeDownloader/src/internal/logger"
 	"AutoAnimeDownloader/src/internal/nyaa"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -338,6 +339,10 @@ func (m *FileManager) ConfigExists() bool {
 	return err == nil
 }
 
+// ErrConfigUnreadable is LoadConfigs refusing a config.json that exists but is empty or cannot
+// be parsed. The file is left as it is.
+var ErrConfigUnreadable = errors.New("config file is unreadable")
+
 func (m *FileManager) LoadConfigs() (*Config, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -360,24 +365,14 @@ func (m *FileManager) LoadConfigs() (*Config, error) {
 		return nil, fmt.Errorf("failed to read config file: %w", err)
 	}
 
-	trimmed := strings.TrimSpace(string(file))
-	if len(trimmed) == 0 {
-		logger.Logger.Warn().Msg("Config file is empty, recreating with default values")
-		if err := m.saveConfigsLocked(config); err != nil {
-			return nil, fmt.Errorf("failed to save default config: %w", err)
-		}
-		ApplyNyaaSettings(config)
-		return config, nil
+	// Never rewritten with the defaults: those point at another library folder, and the pass that
+	// runs on them lets go of the real one (decisions/137).
+	// `null` parses, and would leave the defaults in place.
+	if trimmed := strings.TrimSpace(string(file)); trimmed == "" || trimmed == "null" {
+		return nil, fmt.Errorf("%w: %s has no content; restore it, or delete it to start over with the defaults", ErrConfigUnreadable, m.configPath)
 	}
-
 	if err := json.Unmarshal(file, config); err != nil {
-		logger.Logger.Warn().Err(err).Msg("Failed to parse config JSON, recreating with default values")
-		config = DefaultConfig()
-		if err := m.saveConfigsLocked(config); err != nil {
-			return nil, fmt.Errorf("failed to save default config after parse error: %w", err)
-		}
-		ApplyNyaaSettings(config)
-		return config, nil
+		return nil, fmt.Errorf("%w: %s cannot be parsed (%w); fix it, or delete it to start over with the defaults", ErrConfigUnreadable, m.configPath, err)
 	}
 
 	// Migrate deprecated excluded_list (string) → excluded_lists ([]string)
@@ -427,10 +422,12 @@ func (m *FileManager) SaveConfigs(config *Config) error {
 // writeAtomic writes through a temp file + rename, so a reader (or a power loss mid-write) never
 // sees the file truncated. Every state persisted here is rewritten whole on every change, so a
 // direct WriteFile leaves a window where the file is half-written — that's how the episodes file
-// got corrupted.
+// got corrupted. The temp file is synced before the rename: without it, a power loss after the
+// rename can leave the final name pointing at data that never reached the disk.
 func (m *FileManager) writeAtomic(path string, data []byte) error {
 	tmpPath := path + ".tmp"
-	if err := m.fs.WriteFile(tmpPath, data, 0644); err != nil {
+	if err := m.fs.WriteFileSync(tmpPath, data, 0644); err != nil {
+		_ = m.fs.Remove(tmpPath)
 		return fmt.Errorf("failed to write temp file %s: %w", tmpPath, err)
 	}
 

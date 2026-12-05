@@ -150,4 +150,4 @@ which also reach a webhook filtered by `anime_sources` — they are not about an
 
 ## Loading Behavior
 
-`LoadConfigs()` starts from `DefaultConfig()`, then unmarshals `config.json` on top. Fields missing from JSON keep their defaults. If file is empty, corrupt, or missing, defaults are written to disk.
+`LoadConfigs()` starts from `DefaultConfig()`, then unmarshals `config.json` on top. Fields missing from JSON keep their defaults. If the file is missing, defaults are written to disk. If it is empty, `null` or cannot be parsed (a wrong type counts), `LoadConfigs()` returns `ErrConfigUnreadable` and leaves it alone: nothing runs until it is fixed or deleted ([decisions/137](decisions/137-an-unreadable-configjson-stops-the-daemons-work-it.md)).

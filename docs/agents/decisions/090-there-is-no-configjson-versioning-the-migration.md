@@ -2,7 +2,9 @@
 
 **Location:** `files/filemanager.go` — `LoadConfigs` (the two legacy-field migrations, ~22
 lines). Negative fact: **there is no** `config_version` field, migration chain, or lock that
-blocks the app with an old config. And the migration lives in **one** place —
+blocks the app with an old config — except that a config `json.Unmarshal` can't parse stops the
+daemon ([#137](137-an-unreadable-configjson-stops-the-daemons-work-it.md)), which is what makes a
+type change a migration too. And the migration lives in **one** place —
 `api/endpoint_config.go` deliberately does not repeat it on `PUT`.
 
 **What it looks like:** a lack of robustness. The project is distributed (AUR + releases) and an
@@ -10,18 +12,20 @@ old-version `config.json` loading wrong is a silent failure. The natural way out
 numbering the format, writing a v1→v2→v3 chain and locking the app with a big warning when the
 migration does not go through.
 
-**Why it does not exist:** because the format already solves two of the three cases on its own.
+**Why it does not exist:** because the format already solves two of the four cases on its own.
 `LoadConfigs` unmarshals the JSON **over `DefaultConfig()`** (`filemanager.go`), so:
 
 | Change on `Config` | Needs a migration? |
 |---|---|
 | **New** field | No — the default holds, an old config loads right |
 | **Removed** field | No — JSON ignores an unknown key |
-| **Renamed** field | **Yes** — the only case |
+| **Renamed** field | **Yes** |
+| Field whose **type** changes | **Yes** — `json.Unmarshal` fails on the old type, and since #137 that stops the daemon instead of resetting the config to the defaults |
 
-A version chain would exist to serve only the third row, which happened **twice** in the life of
+A version chain would exist to serve only the last two rows, which happened **twice** in the life of
 the project (`anilist_username` → `anilist_usernames` and `excluded_list` → `excluded_lists`, both
-in April 2026).
+in April 2026); no type change has happened yet. Both are shape checks in `LoadConfigs`, the same
+place.
 
 And the version number would be **less** reliable than the check that is there. `if
 config.ExcludedList != "" && len(config.ExcludedLists) == 0` is **derived from the data**; a
@@ -43,7 +47,7 @@ inode, carries `torrents.RootMarkerName` with it and there is no way to know whe
 already moved the folder by hand. No chain makes that safe.
 
 Which is the general ruler: a config migration is either **pure shape** (rename — 3 lines, no
-version needed) or **a change with an effect outside the config** (moving data on disk — a version
+version needed) or a type change — a few lines that read the old type, no version needed — or **a change with an effect outside the config** (moving data on disk — a version
 does not make it safe). The framework helps in neither.
 
 **When to revisit:** if config migration becomes frequent (3+ in a year) or if one appears whose

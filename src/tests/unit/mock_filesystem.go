@@ -101,6 +101,10 @@ func (m *MockFileSystem) WriteFile(filename string, data []byte, perm fs.FileMod
 	return nil
 }
 
+func (m *MockFileSystem) WriteFileSync(filename string, data []byte, perm fs.FileMode) error {
+	return m.WriteFile(filename, data, perm)
+}
+
 func (m *MockFileSystem) Stat(filename string) (fs.FileInfo, error) {
 	if m.statError != nil {
 		return nil, m.statError

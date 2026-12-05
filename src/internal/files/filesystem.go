@@ -8,6 +8,8 @@ import (
 type FileSystem interface {
 	ReadFile(filename string) ([]byte, error)
 	WriteFile(filename string, data []byte, perm fs.FileMode) error
+	// WriteFileSync is WriteFile that only returns once the data is on disk.
+	WriteFileSync(filename string, data []byte, perm fs.FileMode) error
 	Stat(filename string) (fs.FileInfo, error)
 	Create(filename string) (*os.File, error)
 	OpenFile(filename string, flag int, perm fs.FileMode) (*os.File, error)
@@ -31,6 +33,21 @@ func (osfs *OSFileSystem) ReadFile(filename string) ([]byte, error) {
 
 func (osfs *OSFileSystem) WriteFile(filename string, data []byte, perm fs.FileMode) error {
 	return os.WriteFile(filename, data, perm)
+}
+
+func (osfs *OSFileSystem) WriteFileSync(filename string, data []byte, perm fs.FileMode) error {
+	f, err := os.OpenFile(filename, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, perm)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if err == nil {
+		err = f.Sync()
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	return err
 }
 
 func (osfs *OSFileSystem) Stat(filename string) (fs.FileInfo, error) {

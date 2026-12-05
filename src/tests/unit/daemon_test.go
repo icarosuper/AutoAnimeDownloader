@@ -450,6 +450,10 @@ func (m *mockFileSystemForDaemon) WriteFile(filename string, data []byte, perm f
 	return nil
 }
 
+func (m *mockFileSystemForDaemon) WriteFileSync(filename string, data []byte, perm fs.FileMode) error {
+	return nil
+}
+
 func (m *mockFileSystemForDaemon) Create(filename string) (*os.File, error) {
 	return nil, nil
 }
