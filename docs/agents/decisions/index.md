@@ -149,3 +149,4 @@ do not edit by hand.
 - [**#135** — A Checkbox whose parent owns the value takes onchange and is reset to the parent's value after the handler](135-a-checkbox-whose-parent-owns-the-value-takes.md)
 - [**#136** — A webhook's message is formatted in the dialect the request already tells its service, and plain without a sign](136-a-webhooks-message-is-markdown-only-when-its.md)
 - [**#137** — An unreadable config.json stops the daemon's work, it is never replaced by the defaults](137-an-unreadable-configjson-stops-the-daemons-work-it.md)
+- [**#138** — An anime missing from the pass is deleted as off-list only when every list was read in full](138-an-anime-missing-from-the-pass-is-deleted-as-off.md)

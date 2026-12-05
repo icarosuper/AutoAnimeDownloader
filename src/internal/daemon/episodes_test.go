@@ -1599,6 +1599,7 @@ func TestHandleSavedEpisodes_KaguyaMultiSeasonPackDropsWhenS2NotInWatching(t *te
 				savedEpisodes:   saved,
 				checkedEpisodes: nil,
 				watching:        map[int]bool{},
+				listsComplete:   true,
 			})
 
 			if _, still := backend.Get(hash); still {
@@ -1621,6 +1622,7 @@ func TestHandleSavedEpisodes_ContinuousTwoSeasonPackDropsWhenS2NotInWatching(t *
 		savedEpisodes:   saved,
 		checkedEpisodes: nil,
 		watching:        map[int]bool{},
+		listsComplete:   true,
 	})
 
 	if _, ok := backend.Get(hash); ok {

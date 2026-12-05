@@ -20,6 +20,12 @@ type handleEpisodesData struct {
 	checkedEpisodes []files.EpisodeKey
 	newEpisodes     []files.EpisodeStruct
 	watching        map[int]bool
+	// listsComplete is true when every account answered in full and the standalone file was read:
+	// only then does an anime missing from the pass mean it left the lists (decisions/138).
+	listsComplete bool
+	// standalone is the standalone file's media ids. One of them missing from the pass failed to
+	// load from AniList; the user never took it off anything.
+	standalone map[int]bool
 }
 
 // episodeSelection is the result of an anime's selection loop.
@@ -1187,7 +1193,9 @@ func deleteEpisodesByStatus(deletableMedia map[int]bool, fileManager FileManager
 }
 
 func handleSavedEpisodes(fileManager FileManagerInterface, configs *files.Config, backend torrents.TorrentBackend, librarian files.Librarian, data handleEpisodesData) {
-	episodesNotInWatching := identifyEpisodesNotInWatching(data.savedEpisodes, data.checkedEpisodes)
+	episodesNotInWatching := keepAbsentUnlessListsComplete(
+		identifyEpisodesNotInWatching(data.savedEpisodes, data.checkedEpisodes),
+		data.watching, data.standalone, data.listsComplete)
 
 	saveEpisodesToFile(fileManager, data.newEpisodes)
 
@@ -1457,6 +1465,28 @@ func declaredSpan(group []files.EpisodeStruct) int {
 		span = max(span, b.last-b.first+1)
 	}
 	return span
+}
+
+// keepAbsentUnlessListsComplete drops, from the off-list candidates, the episodes of animes the pass
+// never saw unless that absence is trustworthy: every account answered in full and the anime is not
+// a standalone. An anime the pass did see (in watching) keeps its candidates — those are watched
+// episodes outside the window, decided from data the pass has. On 2026-10-25 one pass with no
+// accounts deleted 61 torrents this way (decisions/138).
+func keepAbsentUnlessListsComplete(candidates []files.EpisodeKey, watching, standalone map[int]bool, listsComplete bool) []files.EpisodeKey {
+	out := make([]files.EpisodeKey, 0, len(candidates))
+	kept := 0
+	for _, k := range candidates {
+		if !watching[k.AnimeID] && (!listsComplete || standalone[k.AnimeID]) {
+			kept++
+			continue
+		}
+		out = append(out, k)
+	}
+	if kept > 0 && !listsComplete {
+		logger.Logger.Warn().Int("episodes", kept).
+			Msg("Some list could not be read in full; kept the episodes of animes missing from this pass instead of deleting them")
+	}
+	return out
 }
 
 func identifyEpisodesNotInWatching(savedEpisodes []files.EpisodeStruct, checkedEpisodes []files.EpisodeKey) []files.EpisodeKey {

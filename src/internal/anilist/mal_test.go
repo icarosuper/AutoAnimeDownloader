@@ -249,6 +249,10 @@ func TestGetMALList_PartialHydrationKeepsWhatCameBack(t *testing.T) {
 	if !errors.Is(err, ErrFromCache) {
 		t.Fatalf("want ErrFromCache for a partial answer, got %v", err)
 	}
+	// And marked partial: what is missing must not read as taken off the list (decisions/138).
+	if !errors.Is(err, ErrPartialList) {
+		t.Fatalf("want ErrPartialList for a partial answer, got %v", err)
+	}
 	if len(list) != 1 || list[0].Media.Id != 1001 {
 		t.Fatalf("want media 1001 kept, got %+v", list)
 	}

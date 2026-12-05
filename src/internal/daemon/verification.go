@@ -163,8 +163,10 @@ func AnimeVerification(ctx context.Context, fileManager FileManagerInterface, st
 	)
 
 	// Local, cheap read, done before the fan-out because searchAnilist depends on it. A failure here
-	// doesn't abort the pass: without the file the daemon just stops covering the standalone animes.
+	// doesn't abort the pass: without the file the daemon just stops covering the standalone animes
+	// — and the pass is incomplete, so nothing is deleted for being off the lists (decisions/138).
 	standaloneIDs, err := fileManager.LoadStandaloneAnimes()
+	standaloneLoaded := err == nil
 	if err != nil {
 		logger.Logger.Warn().Err(err).Msg("Failed to load standalone animes, continuing with the AniList lists only")
 		standaloneIDs = nil
@@ -315,6 +317,14 @@ outer:
 	for _, a := range animes {
 		watching[a.Media.Id] = true
 	}
+	// Whether "not in this pass" can mean "taken off the lists": every account answered in full
+	// (fresh or cached) and the standalone file was read. Both the off-list cleanup and the leftover
+	// digest read it (decisions/138).
+	listsComplete := standaloneLoaded && passLists.allRecordedSince(listDownload, configuredAccounts(configs), passStarted)
+	standalone := make(map[int]bool, len(standaloneIDs))
+	for _, id := range standaloneIDs {
+		standalone[id] = true
+	}
 
 	deleteEpisodesByStatus(deletableMedia, fileManager, backend, librarian, savedEpisodes, newEpisodes, watching)
 
@@ -324,6 +334,8 @@ outer:
 		checkedEpisodes: checkedEpisodes,
 		newEpisodes:     newEpisodes,
 		watching:        watching,
+		listsComplete:   listsComplete,
+		standalone:      standalone,
 	})
 
 	state.SetLastCheck(time.Now())
@@ -348,7 +360,7 @@ outer:
 		afterPass = savedEpisodes
 	}
 	alertsAfterPass(configs, passAlerts{problems: problems, limits: limits, watching: watching, animes: animes, saved: afterPass,
-		listsComplete: passLists.allRecordedSince(listDownload, configuredAccounts(configs), passStarted),
+		listsComplete: listsComplete,
 		now:           time.Now(),
 	})
 
@@ -727,11 +739,18 @@ func searchAnilist(fileManager FileManagerInterface, configs *files.Config, stan
 			lastMALErr = err
 			continue
 		}
-		owned := make(map[int]bool, len(list))
-		for _, ml := range list {
-			owned[ml.Media.Id] = true
+		// A partial list still downloads, but it is not recorded as the account's answer: what it is
+		// missing would read as taken off the list, and the pass would delete it (decisions/138).
+		if errors.Is(err, anilist.ErrPartialList) {
+			logger.Logger.Warn().Str("mal_user", user).
+				Msg("Some MyAnimeList entries could not be fetched; nothing is deleted for being off the lists this pass")
+		} else {
+			owned := make(map[int]bool, len(list))
+			for _, ml := range list {
+				owned[ml.Media.Id] = true
+			}
+			passLists.record(listDownload, notifications.AccountSource(anilist.AccountSourceMAL, user), owned)
 		}
-		passLists.record(listDownload, notifications.AccountSource(anilist.AccountSourceMAL, user), owned)
 		count := 0
 		for _, ml := range list {
 			if anilist.MediaStatusAllowed(configs.DownloadMediaStatuses, ml.Media.Status) {

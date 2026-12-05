@@ -78,9 +78,11 @@ Windows uses `%APPDATA%\.autoAnimeDownloader\` for **all** the config/state file
 - **Library (Jellyfin):** when a torrent completes, its video files are **hardlinked** into `<completed_anime_path>/<AnimeName>/` — one folder **per AniList entry**, season/cour marker kept (`sanitizeName`, decisions/045), plus a `tvshow.nfo` carrying the AniList id. With `RenameFilesForJellyfin`, every file gets the Jellyfin name `"Anime Name - E05.mkv"` — a single episode from its record, a batch file from the episode number parsed out of its own filename (`nyaa.ExtractEpisodeNumber`); files with no readable number (NCOP/NCED, extras, movies) and two files of one pack landing on the same number keep the raw filename. The hardlink shares bytes with the seeded copy, so no space is duplicated.
 - **Same volume, by construction:** the download directory lives inside `completed_anime_path`, so the old cross-filesystem failure mode is now structurally impossible. `Librarian.ProbePath(completedPath)` still validates that the filesystem supports hardlinks at all (exFAT/FAT32/some SMB shares don't) — it runs on config save and on every verification pass (decisions/026).
 - **Deletion** frees space by removing **both** links: the library hardlink (`Librarian.RemoveFromLibrary`, which also drops the sibling `.nfo`) and the seeding torrent (`TorrentBackend.Remove` with `keepData=false`). After those hardlinks, a library folder with no remaining video is wiped (`RemoveFolderIfNoVideo`). The end-of-pass sweep (`DeleteEmptyFolders`) then removes empty folders and folders left with only Jellyfin leftover metadata (`.nfo` files and `.chapters`) and still skips `.torrents` ([decisions/106](decisions/106-the-sweep-stays-nfo-only-the-contextual-wipe-is-no.md), [decisions/110](decisions/110-chapters-is-leftover-metadata-same-class-as-nfo.md)). A batch torrent shared by multiple episodes is only removed once **all** its episodes are in the delete set **and** unclaimed content does not hold (`canRemoveTorrent` / `unclaimedHolds`, [decisions/074](decisions/074-the-pack-exclusion-guards-unit-is-the-torrents.md) / [decisions/117](decisions/117-off-list-bypasses-the-unclaimed-pack-guard.md)): either the pack's span is fully claimed, or no claimed anime of the group is in this pass's watching set. `watching == nil` (manual per-episode delete) keeps the #74 hold. While it is held back, its records are kept too (`forgettableKeys`) — they carry the declared range. The manual torrent-delete path passes `force` and bypasses that guard.
-- **No `config.json` versioning.** There is no `config_version` field, no migration chain and no
-  startup block: `LoadConfigs` unmarshals **over** `DefaultConfig()`, so an added or removed field
-  needs no migration at all, and the two legacy renames are detected by **shape**, in `LoadConfigs`
+- **Off-list deletion needs complete lists.** An anime missing from the pass loses its files only when every configured account answered in full this pass and the standalone file was read (`keepAbsentUnlessListsComplete`); a standalone missing from the pass is never off-list. One failing account, a partial MAL list (`anilist.ErrPartialList`) or an unreadable standalone file keeps them. Animes the pass saw still get their watched episodes pruned ([decisions/138](decisions/138-an-anime-missing-from-the-pass-is-deleted-as-off.md)).
+- **No `config.json` versioning.** There is no `config_version` field and no migration chain;
+  the only block is a config that cannot be parsed, which stops the daemon (decisions/137).
+  `LoadConfigs` unmarshals **over** `DefaultConfig()`, so an added or removed field
+  needs no migration at all (a type change does), and the two legacy renames are detected by **shape**, in `LoadConfigs`
   only — `PUT /config` does not repeat them. See decisions/090.
 - **No `save_path` migration.** `daemon.MigrateSavePath` used to move a legacy `save_path`'s torrent folders into the derived download path at boot and at the top of every pass; it was removed along with the `Config.SavePath` field. An old `config.json` still carrying the key loads (JSON ignores unknown fields) but its data is **not** moved — moving it is a manual pre-upgrade step. See decisions/031.
 
@@ -700,8 +702,9 @@ The library alerts (`season_complete` onward) read `episodes.json` **again** aft
 `handleSavedEpisodes`, not the start-of-pass snapshot: what the pass's own cleanup deleted is never
 reported. The `seeded` flag ([decisions/127](decisions/127-a-state-alert-fires-on-the-edge-and-remembers-it.md)) keeps the first pass after the
 upgrade from announcing the whole library (`episode_limit_reached`, `season_complete`).
-`leftover_files` is skipped on a pass where some configured list account did not answer
-(`passLists.allRecordedSince`, from the per-account record times): `accountLists` keeps a failed
+`leftover_files` is skipped on a pass where some configured list account did not answer in full,
+or the standalone file could not be read (`listsComplete` in `AnimeVerification`, the same value the
+off-list cleanup reads, decisions/138): `accountLists` keeps a failed
 account's previous list for the source filter, so "is the anime off the lists" can't be read from it
 on such a pass. With batching off, an alert's items from one evaluation still go
 out as **one** webhook (`NotifyAll`). System alerts carry

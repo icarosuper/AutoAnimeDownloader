@@ -48,6 +48,11 @@ var (
 // empty answer the account would silently lose its veto in the deletion vote.
 var ErrMALEmpty = errors.New("myanimelist: list is empty, private or unreadable")
 
+// ErrPartialList comes joined with ErrFromCache when a MAL list came back with some entries that
+// could not be fetched from AniList. The list is still usable for downloading, but it is not the
+// whole account: the pass must not read "missing from it" as "taken off the list" (decisions/138).
+var ErrPartialList = errors.New("myanimelist: some entries could not be fetched")
+
 type malRawEntry struct {
 	MalID    int             `json:"mal_id"`
 	Title    string          `json:"title"`
@@ -342,9 +347,10 @@ func hydrateMALEntries(entries []MALEntry, priority Priority, fromCache bool) ([
 	}
 	// On error the map still holds what came back (GetMediaByIDs' contract). Keep it, the same as
 	// appendStandaloneAnimes does: discarding it would make ONE brand-new entry whose fetch hit a
-	// 429 take the whole account down — and an account missing from the pass has its downloaded
-	// episodes deleted by identifyEpisodesNotInWatching. The partial answer goes out as
-	// ErrFromCache, which the pass accepts and /animes reads as "skip the orphan refresh".
+	// 429 take the whole account's downloads down. The partial answer goes out as ErrFromCache
+	// joined with ErrPartialList: the pass downloads from it but does not record it as the account's
+	// answer, so nothing is deleted for being off the lists (decisions/138); /animes reads it as
+	// "skip the orphan refresh".
 	medias, err := GetMediaByIDs(ids, priority)
 	switch {
 	case errors.Is(err, ErrFromCache):
@@ -369,7 +375,7 @@ func hydrateMALEntries(entries []MALEntry, priority Priority, fromCache bool) ([
 		if len(list) == 0 {
 			return nil, err // nothing came back: a failed account, not an empty one
 		}
-		fromCache = true
+		return list, errors.Join(ErrFromCache, ErrPartialList)
 	}
 	if fromCache {
 		return list, ErrFromCache
