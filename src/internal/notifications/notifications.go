@@ -351,6 +351,9 @@ func formattedMessage(event Event, items []Episode, f messageFormat) string {
 	return strings.Join(lines, "\n")
 }
 
+// reDiscordWebhookPath matches /api/webhooks/ and the versioned /api/v10/webhooks/.
+var reDiscordWebhookPath = regexp.MustCompile(`^/api/(v\d+/)?webhooks/`)
+
 // presetFormat reads the dialect off what the request already tells its service — the preset's
 // own switch where the service has one, its webhook URL where the service always renders. No
 // sign means plain text: asterisks would show up as is in a service that does not render them.
@@ -359,9 +362,6 @@ func formattedMessage(event Event, items []Episode, f messageFormat) string {
 //   - Pushover: "html": 1 in the body
 //   - Gotify: "contentType": "text/markdown" in the body's extras; Apprise: "format": "markdown"
 //   - Discord and Slack: their webhook URL (both always render)
-// reDiscordWebhookPath matches /api/webhooks/ and the versioned /api/v10/webhooks/.
-var reDiscordWebhookPath = regexp.MustCompile(`^/api/(v\d+/)?webhooks/`)
-
 func presetFormat(preset files.WebhookPreset) messageFormat {
 	for k, v := range preset.Headers {
 		value := strings.ToLower(strings.TrimSpace(v))
