@@ -376,7 +376,8 @@
               }}
             >
               <div class="flex min-w-0 items-start justify-between gap-2">
-                <p class="min-w-0 flex-1 truncate text-copy text-heading" title={item.name}>{item.name}</p>
+                <!-- Full name on narrow screens: there is no hover to reveal the title tooltip. -->
+                <p class="min-w-0 flex-1 break-words text-copy text-heading md:truncate" title={item.name}>{item.name}</p>
                 {#if i === 0}
                   <Chip variant="accent">{T && T.recommended}</Chip>
                 {/if}
@@ -406,6 +407,7 @@
         {#if !selected}
           <p class="text-copy text-subtle">{T && T.empty}</p>
         {:else}
+          <h2 class="mb-4 break-words text-card-title text-heading">{selected.name}</h2>
           {#if detailLoading}
             <Loading message={T && T.openNyaa} />
           {:else if detailError}

@@ -127,7 +127,7 @@ describe('TorrentPicker — list', () => {
       })
 
     await mountPicker()
-    await screen.findByText('Old pack')
+    await screen.findByTitle('Old pack')
 
     const field = screen.getByRole('searchbox')
     await fireEvent.input(field, { target: { value: 'frieren batch' } })
@@ -155,7 +155,7 @@ describe('TorrentPicker — list', () => {
     expect(getTorrentCandidates).toHaveBeenCalledTimes(1)
   })
 
-  it('truncates a long torrent name inside a min-w-0 list card', async () => {
+  it('wraps a long torrent name on mobile and truncates it from md up inside a min-w-0 list card', async () => {
     const long =
       '[EMBER] Kaguya-sama: Love is War (2019-2020) (Season 1+2) [BDRip] [1080p Dual Audio HEVC 10 bits] (Kaguya-sama wa Kokurasetai: Tensai-tachi no Renai Zunousen)'
     getTorrentCandidates.mockResolvedValue({
@@ -166,7 +166,9 @@ describe('TorrentPicker — list', () => {
     await mountPicker()
 
     const title = screen.getByTitle(long)
-    expect(title.className).toMatch(/\btruncate\b/)
+    expect(title.className).toMatch(/\bbreak-words\b/)
+    expect(title.className).toMatch(/(^|\s)md:truncate\b/)
+    expect(title.className).not.toMatch(/(^|\s)truncate\b/)
     expect(title.className).toMatch(/\bflex-1\b/)
     expect(title.className).toMatch(/\bmin-w-0\b/)
     const listbox = screen.getByRole('listbox')
@@ -259,7 +261,7 @@ describe('TorrentPicker — pack count', () => {
 describe('TorrentPicker — confirm', () => {
   it('POSTs the selected magnet with name, nyaa_id and size_bytes', async () => {
     await mountPicker()
-    await screen.findByText('[SubsPlease] Frieren (01-16) [1080p]')
+    await screen.findByTitle('[SubsPlease] Frieren (01-16) [1080p]')
 
     await fireEvent.click(screen.getByRole('button', { name: 'Download this' }))
 
@@ -276,7 +278,7 @@ describe('TorrentPicker — confirm', () => {
 
   it('Download this POSTs the selected row even when the magnet field is filled', async () => {
     await mountPicker()
-    await screen.findByText('[SubsPlease] Frieren (01-16) [1080p]')
+    await screen.findByTitle('[SubsPlease] Frieren (01-16) [1080p]')
     await fireEvent.input(screen.getByLabelText('Or paste a magnet URI'), {
       target: { value: 'magnet:?xt=urn:btih:pasted' },
     })
@@ -323,7 +325,7 @@ describe('TorrentPicker — confirm', () => {
 
   it('replace mode confirms through replaceAnimeWithMagnet and returns to the detail', async () => {
     await mountPicker('#/status/21/torrents')
-    await screen.findByText('[SubsPlease] Frieren (01-16) [1080p]')
+    await screen.findByTitle('[SubsPlease] Frieren (01-16) [1080p]')
 
     await fireEvent.click(screen.getByRole('button', { name: 'Download this' }))
 
@@ -366,7 +368,7 @@ describe('TorrentPicker — cache', () => {
     window.location.hash = '#/add/21/torrents'
     render(TorrentPicker)
 
-    expect(await screen.findByText('Cached pack')).toBeInTheDocument()
+    expect(await screen.findByTitle('Cached pack')).toBeInTheDocument()
     expect(getTorrentCandidates).not.toHaveBeenCalled()
     expect(screen.getByRole('searchbox')).toHaveValue('cached')
     await waitFor(() =>
@@ -387,11 +389,21 @@ describe('TorrentPicker — no packs', () => {
   })
 })
 
+describe('TorrentPicker — detail title', () => {
+  it('heads the detail pane with the selected torrent name and follows the selection', async () => {
+    await mountPicker()
+    expect(screen.getByRole('heading', { level: 2, name: '[SubsPlease] Frieren (01-16) [1080p]' })).toBeInTheDocument()
+
+    await fireEvent.click(screen.getAllByRole('option')[1])
+    expect(screen.getByRole('heading', { level: 2, name: 'Other pack' })).toBeInTheDocument()
+  })
+})
+
 describe('TorrentPicker — description pane', () => {
   it('keeps the list and Confirm when the Nyaa page fails', async () => {
     getTorrentCandidateDetail.mockRejectedValue(new ApiError('nyaa down', 'NYAA_UNAVAILABLE', 502))
     await mountPicker()
-    await screen.findByText('[SubsPlease] Frieren (01-16) [1080p]')
+    await screen.findByTitle('[SubsPlease] Frieren (01-16) [1080p]')
     expect(await screen.findByText('Could not load the Nyaa page.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open on Nyaa' })).toHaveAttribute(
       'href',
