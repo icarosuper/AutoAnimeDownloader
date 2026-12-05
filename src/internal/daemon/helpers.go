@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"testing"
 	"time"
 )
@@ -291,29 +292,41 @@ func getAnimeTitleSafe(anime anilist.MediaList) string {
 
 // ExtractAnimeSeasonPart extracts the season and part numbers from the AniList data.
 // Priority: english → romaji → synonyms. Each field is read independently — english can give the
-// season and a synonym the part.
+// season and a synonym the part — except for one synonym season, which is skipped: a synonym with
+// no part marker whose season EQUALS the part is the cour under another name. BAKI-DOU Part 2
+// (210032) has the synonym "… Season 2", and that season was a hard filter that dropped every pack.
+// BEASTARS FINAL SEASON Part 1 ("BEASTARS Season 3") keeps its season: 3 is not the part. Titles are
+// never second-guessed (decisions/132).
 func ExtractAnimeSeasonPart(title anilist.Title, synonyms []string) (season, part *int) {
-	candidates := make([]string, 0, 2+len(synonyms))
+	titles := make([]string, 0, 2)
 	if title.English != nil {
-		candidates = append(candidates, *title.English)
+		titles = append(titles, *title.English)
 	}
 	if title.Romaji != nil {
-		candidates = append(candidates, *title.Romaji)
+		titles = append(titles, *title.Romaji)
 	}
-	candidates = append(candidates, synonyms...)
 
-	for _, s := range candidates {
-		if season == nil {
-			season = nyaa.ExtractSeason(s)
-		}
-		if part == nil {
-			part = nyaa.ExtractPart(s)
-		}
-		if season != nil && part != nil {
+	for _, s := range append(slices.Clone(titles), synonyms...) {
+		if part = nyaa.ExtractPart(s); part != nil {
 			break
 		}
 	}
-	return
+	for _, s := range titles {
+		if season = nyaa.ExtractSeason(s); season != nil {
+			return season, part
+		}
+	}
+	for _, s := range synonyms {
+		sn := nyaa.ExtractSeason(s)
+		if sn == nil {
+			continue
+		}
+		if part != nil && *sn == *part && nyaa.ExtractPart(s) == nil {
+			continue
+		}
+		return sn, part
+	}
+	return nil, part
 }
 
 // seasonPartOf is ExtractAnimeSeasonPart over the synonyms that name the anime, never its source's

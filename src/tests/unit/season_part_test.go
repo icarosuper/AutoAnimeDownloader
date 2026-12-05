@@ -321,3 +321,41 @@ func TestOwnSynonyms_KeepsSynonymWithoutMatchingSource(t *testing.T) {
 		t.Fatalf("an anime relation's title is not a source name, got %v", got)
 	}
 }
+
+// Anilist id 210032: the titles say Part 2 and one synonym says "Season 2" with no part — the second
+// cour under another name (native: 第2クール). Read as season 2, it was a hard filter on the pack path,
+// and every pack (Erai's "Baki-dou - 14 ~ 25", ToonsHub's S01E14-E25) was dropped.
+func TestExtractAnimeSeasonPart_BakiDouPart2_SeasonEqualToThePartIsTheCour(t *testing.T) {
+	title := makeTitle("BAKI-DOU: The Invincible Samurai Part 2", "BAKI-DOU Part 2")
+	synonyms := []string{"BAKI-DOU: The Invincible Samurai Season 2", "BAKI-DOU: O Samurai Invencível Parte 2"}
+	season, part := daemon.ExtractAnimeSeasonPart(title, synonyms)
+	if season != nil {
+		t.Errorf("expected no season (Season 2 is the cour), got %d", *season)
+	}
+	if part == nil || *part != 2 {
+		t.Errorf("expected part=2, got %v", part)
+	}
+}
+
+// The cour-alias reading needs the synonym's season to EQUAL the part and the synonym to carry no
+// part of its own. BEASTARS FINAL SEASON Part 1 (136880) is season 3, and its Part 2 (187267) says so
+// beside the part: both keep the season that finds the EMBER "(Season 3)" and VARYG S03 packs.
+func TestExtractAnimeSeasonPart_Beastars_SynonymSeasonIsKept(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		title    anilist.Title
+		synonyms []string
+		part     int
+	}{
+		{"Part 1", makeTitle("BEASTARS Final Season Part 1", "BEASTARS FINAL SEASON Part 1"), []string{"BEASTARS Season 3"}, 1},
+		{"Part 2", makeTitle("BEASTARS Final Season Part 2", "BEASTARS FINAL SEASON Part 2"), []string{"BEASTARS Season 3 Part 2"}, 2},
+	} {
+		season, part := daemon.ExtractAnimeSeasonPart(tc.title, tc.synonyms)
+		if season == nil || *season != 3 {
+			t.Errorf("%s: expected season=3, got %v", tc.name, season)
+		}
+		if part == nil || *part != tc.part {
+			t.Errorf("%s: expected part=%d, got %v", tc.name, tc.part, part)
+		}
+	}
+}

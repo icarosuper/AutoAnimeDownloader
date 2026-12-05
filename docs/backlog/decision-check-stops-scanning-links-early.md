@@ -29,6 +29,6 @@ and the subshell exits. The outer `while read` gets no more lines, so it never s
 - Smaller things in the same script, found in the same review:
   - `check` no longer fails on two entries with the same number. Two worktrees can each run `new`
     and get `135`. `file_of` then prints both filenames.
-  - `refs N` greps only `decisions/NNN` outside the folder, so it misses the `decisions #133` form
-    that a backlog file still uses (`baki-dou-part-2-…`).
+  - `refs N` greps only `decisions/NNN` outside the folder, so it would miss a `decisions #133`
+    form (none is left in the repo since 2026-12-05).
   - `entries` uses `find -printf`, which only GNU find has, and `next` crashes on an empty directory.
