@@ -151,3 +151,4 @@ do not edit by hand.
 - [**#137** — An unreadable config.json stops the daemon's work, it is never replaced by the defaults](137-an-unreadable-configjson-stops-the-daemons-work-it.md)
 - [**#138** — An anime missing from the pass is deleted as off-list only when every list was read in full](138-an-anime-missing-from-the-pass-is-deleted-as-off.md)
 - [**#139** — A standalone's picker episodes are manual only until a list adopts the anime](139-a-standalones-picker-episodes-are-manual-only.md)
+- [**#140** — Files nothing owns are reported, never deleted, and only from the download folder](140-files-nothing-owns-are-reported-never-deleted-and.md)

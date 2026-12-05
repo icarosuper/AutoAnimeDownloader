@@ -355,13 +355,21 @@ outer:
 	// episodes.json again, not the snapshot from the start of the pass: the library alerts must not
 	// report what the pass's own cleanup just deleted.
 	afterPass, err := fileManager.LoadSavedEpisodes()
+	// Untracked files are read against episodes.json and the session as they are NOW: the start-of-
+	// pass snapshots still hold what this pass removed. Without a fresh episodes.json, no detection
+	// (decisions/140).
+	untrackedChecked := err == nil
+	var untracked []untrackedItem
 	if err != nil {
 		logger.Logger.Warn().Err(err).Msg("Failed to reload saved episodes; the library alerts use the start-of-pass snapshot")
 		afterPass = savedEpisodes
+	} else {
+		untracked = findUntracked(configs.DownloadPath(), afterPass, torrentRefs(backend.List()))
 	}
 	alertsAfterPass(configs, passAlerts{problems: problems, limits: limits, watching: watching, animes: animes, saved: afterPass,
 		listsComplete: listsComplete,
-		now:           time.Now(),
+		untracked:     untracked, untrackedChecked: untrackedChecked,
+		now: time.Now(),
 	})
 
 	if err := fileManager.DeleteEmptyFolders(configs.CompletedAnimePath); err != nil {

@@ -7,7 +7,7 @@ export type EventGroup = 'episodes' | 'library' | 'system'
 export const EVENT_GROUPS: { group: EventGroup; events: string[] }[] = [
   { group: 'episodes', events: ['new_episode', 'download_failed', 'download_completed', 'episode_deleted'] },
   { group: 'library', events: ['episode_limit_reached', 'episode_stuck', 'season_complete', 'unwatched_backlog', 'leftover_files'] },
-  { group: 'system', events: ['library_missing', 'daemon_crashed', 'check_failing', 'update_available', 'disk_low'] },
+  { group: 'system', events: ['library_missing', 'daemon_crashed', 'check_failing', 'update_available', 'disk_low', 'untracked_files'] },
 ]
 
 export const ALL_EVENTS: string[] = EVENT_GROUPS.flatMap(g => g.events)
@@ -25,6 +25,7 @@ export const MESSAGE_PRESET_EVENTS: string[] = [
   'check_failing',
   'update_available',
   'disk_low',
+  'untracked_files',
   'episode_stuck',
 ]
 
@@ -58,6 +59,8 @@ export function eventLabel(event: string): string {
       return m.notifications_event_unwatched_backlog()
     case 'leftover_files':
       return m.notifications_event_leftover_files()
+    case 'untracked_files':
+      return m.notifications_event_untracked_files()
     default:
       return event
   }

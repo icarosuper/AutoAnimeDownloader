@@ -1126,6 +1126,13 @@ func RemoveTorrentWithEpisodes(
 	hash string,
 	opts RemoveTorrentOptions,
 ) error {
+	if opts.KeepData {
+		// The user keeps the files on purpose: the folder left behind must never read as an
+		// untracked_files finding (decisions/140).
+		if t, ok := backend.Get(hash); ok {
+			keepUntracked(untrackedDirKey(t.DataDir, hash))
+		}
+	}
 	saved, err := fm.LoadSavedEpisodes()
 	if err != nil {
 		return fmt.Errorf("failed to load saved episodes: %w", err)

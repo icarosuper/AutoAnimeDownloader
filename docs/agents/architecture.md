@@ -704,6 +704,9 @@ The library alerts (`season_complete` onward) read `episodes.json` **again** aft
 `handleSavedEpisodes`, not the start-of-pass snapshot: what the pass's own cleanup deleted is never
 reported. The `seeded` flag ([decisions/127](decisions/127-a-state-alert-fires-on-the-edge-and-remembers-it.md)) keeps the first pass after the
 upgrade from announcing the whole library (`episode_limit_reached`, `season_complete`).
+`untracked_files` runs on every finished pass whose post-cleanup episodes.json loaded: it reads the
+download folder and a fresh `backend.List()`, never the start-of-pass snapshots, and never deletes or
+looks at the library folder ([decisions/140](decisions/140-files-nothing-owns-are-reported-never-deleted-and.md)).
 `leftover_files` is skipped on a pass where some configured list account did not answer in full,
 or the standalone file could not be read (`listsComplete` in `AnimeVerification`, the same value the
 off-list cleanup reads, decisions/138): `accountLists` keeps a failed

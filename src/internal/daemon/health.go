@@ -275,7 +275,11 @@ type passAlerts struct {
 	// listsComplete is false when some list account failed to fetch in this pass (nothing fresh,
 	// nothing cached): every anime of that account would look "off the lists".
 	listsComplete bool
-	now           time.Time
+	// untracked is what findUntracked found after the cleanup; untrackedChecked is false when the
+	// post-cleanup episodes.json could not be read, and the detection was skipped.
+	untracked        []untrackedItem
+	untrackedChecked bool
+	now              time.Time
 }
 
 func alertsAfterPass(cfg *files.Config, in passAlerts) {
@@ -285,7 +289,7 @@ func alertsAfterPass(cfg *files.Config, in passAlerts) {
 	}
 
 	library := libraryIndex(in.saved)
-	var limitItems, stuckItems, completeItems, backlogItems, leftoverItems []notifications.Episode
+	var limitItems, stuckItems, completeItems, backlogItems, leftoverItems, untrackedItems []notifications.Episode
 	notifications.UpdateStateIfChanged(func(s *notifications.AlertState) {
 		// The first pass after the upgrade records, doesn't announce (AlertState.Seeded).
 		seeding := !s.Seeded
@@ -298,12 +302,16 @@ func alertsAfterPass(cfg *files.Config, in passAlerts) {
 		if in.listsComplete {
 			leftoverItems = leftoverDigest(s, in.animes, in.watching, library, cfg.WatchedEpisodesToKeep, in.now)
 		}
+		if in.untrackedChecked {
+			untrackedItems = trackUntracked(s, in.untracked)
+		}
 	})
 	notifications.NotifyAll(cfg, notifications.EpisodeLimitReached, limitItems)
 	notifications.NotifyAll(cfg, notifications.EpisodeStuck, stuckItems)
 	notifications.NotifyAll(cfg, notifications.SeasonComplete, completeItems)
 	notifications.NotifyAll(cfg, notifications.UnwatchedBacklog, backlogItems)
 	notifications.NotifyAll(cfg, notifications.LeftoverFiles, leftoverItems)
+	notifications.NotifyAll(cfg, notifications.UntrackedFiles, untrackedItems)
 }
 
 // trackEpisodeLimit fires for each anime whose max_episodes_per_anime limit appeared since the last

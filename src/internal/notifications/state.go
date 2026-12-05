@@ -42,6 +42,14 @@ type AlertState struct {
 	BacklogFired map[string]int `json:"backlog_fired,omitempty"`
 	// LeftoverLastDigest is when the last leftover_files digest went out.
 	LeftoverLastDigest time.Time `json:"leftover_last_digest,omitzero"`
+	// UntrackedSeen is what the last finished pass found nothing owns ("dir:<name>" /
+	// "torrent:<hash>"); an item is confirmed on its second sighting in a row.
+	UntrackedSeen []string `json:"untracked_seen,omitempty"`
+	// UntrackedFired is what untracked_files already announced.
+	UntrackedFired []string `json:"untracked_fired,omitempty"`
+	// UntrackedKept is the folders the user kept on purpose (delete torrent with keep_data): never
+	// reported, dropped from here once the folder is gone.
+	UntrackedKept []string `json:"untracked_kept,omitempty"`
 }
 
 // StuckClock is one episode's run without success: since its first problem, the latest problem

@@ -37,6 +37,7 @@ const (
 	SeasonComplete
 	UnwatchedBacklog
 	LeftoverFiles
+	UntrackedFiles
 )
 
 // ReasonDownloadRejected is download_failed's {{reason}} when the torrent client refused every
@@ -87,6 +88,8 @@ func eventString(e Event) string {
 		return "unwatched_backlog"
 	case LeftoverFiles:
 		return "leftover_files"
+	case UntrackedFiles:
+		return "untracked_files"
 	}
 	return ""
 }
@@ -108,7 +111,7 @@ func interpolate(template string, vars map[string]string) string {
 // name (": EP 4 has been waiting…"): the line is the name followed by Text, so each dialect can
 // bold the name without finding it inside a finished sentence (decisions/136).
 //
-// Bytes is the size of the files a leftover_files line is about. The digest's title is their sum,
+// Bytes is the size of the files a leftover_files or untracked_files line is about. The digest's title is their sum,
 // taken in alertTitle over the items a webhook actually gets: a total computed by the caller would
 // count the animes a source-filtered webhook never sees.
 //
@@ -487,6 +490,13 @@ func alertTitle(event Event, items []Episode) string {
 			total += it.Bytes
 		}
 		return Gigabytes(total) + " of watched anime still on disk"
+	case UntrackedFiles:
+		// A system alert: no source filter drops its lines, so this is the whole finding.
+		var total uint64
+		for _, it := range items {
+			total += it.Bytes
+		}
+		return Gigabytes(total) + " on disk the daemon no longer tracks"
 	}
 	return ""
 }

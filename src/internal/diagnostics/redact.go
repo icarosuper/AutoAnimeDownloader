@@ -43,7 +43,7 @@ var keyClasses = map[string]keyClass{
 	"entries_no_longer_on_anilist": title, "ids_kept_not_own_entries": title,
 
 	"absolute_episode": keep, "addr": keep, "animes_checked": keep, "animes_found": keep,
-	"attempt": keep, "attempts": keep, "avg_time_per_episode": keep, "body": keep, "body_size": keep,
+	"attempt": keep, "attempts": keep, "avg_time_per_episode": keep, "body": keep, "body_size": keep, "bytes": keep,
 	"clients": keep, "completed_anime_path": keep, "count": keep, "debug-anime": keep,
 	"debug_dir": keep, "disable_seeding": keep, "download_path": keep, "downloaded_episodes": keep, "duration": keep,
 	"earlier_episode_missing": keep, "end_episode": keep, "entries_resolved": keep,
@@ -57,7 +57,7 @@ var keyClasses = map[string]keyClass{
 	"old": keep, "orphans": keep, "packs": keep, "pass_lists": keep, "pieces_have": keep,
 	"pieces_total": keep, "port": keep, "progress": keep, "redownloaded": keep, "resolved": keep, "results": keep,
 	"retry_in": keep, "save_path": keep, "saved_at": keep, "season": keep, "seed": keep,
-	"seeders": keep, "series_links": keep, "size_bytes": keep, "standalone_orphans": keep,
+	"seeders": keep, "seeding": keep, "series_links": keep, "size_bytes": keep, "standalone_orphans": keep,
 	"start_episode": keep, "status": keep, "status_code": keep, "stalled_for": keep,
 	"time_until_airing": keep, "torrents_found": keep, "total_attempts": keep,
 	"total_time": keep, "type": keep, "webhook": keep,
