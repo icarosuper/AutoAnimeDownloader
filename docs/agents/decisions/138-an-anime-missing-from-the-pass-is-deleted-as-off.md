@@ -45,7 +45,13 @@ could not be mapped to AniList and had no stale mapping (`GetMALEntries`). An an
 disk was hydrated and mapped before, and both caches survive restarts in the snapshot, so neither
 should miss one; mark them `ErrPartialList` too if one ever does. Not covered: a config whose accounts were removed on purpose is complete
 with zero accounts (a standalone-only install is valid, [#49](049-standalone-anime-tracked-by-the-list-is-the.md)),
-and the pass deletes every list anime's files.
+and the pass deletes every list anime's files. Checked on 2026-12-05 for an unintended way there and
+none found, so there is no mass-delete brake: an unreadable config stops the daemon (#137); a failed
+account makes the pass incomplete; a renamed or unknown AniList user gets an error (HTTP 500,
+measured), not an empty list; a private list errors too; and an empty MAL list is already a failure
+(`anilist.ErrMALEmpty`). An AniList account that answers with an **empty** list counts as an answer:
+that is also what an account whose user moved everything out of `download_statuses` returns, and
+treating it as a failure (as MAL does) would keep those files forever.
 
 **Don't "fix" by:**
 - Moving the check into `identifyEpisodesNotInWatching`: it is also the watched-episode pruning of
@@ -54,3 +60,5 @@ and the pass deletes every list anime's files.
   the cleanup would delete.
 - Treating "no accounts configured" as incomplete: it is a valid setup, and the pass would never
   clean anything.
+- Treating an empty AniList list as a failed account, like `ErrMALEmpty`: an account emptied on
+  purpose would never be cleaned.
