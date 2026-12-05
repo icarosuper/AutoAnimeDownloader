@@ -153,8 +153,12 @@ func (c *Client) GetConfig() (*files.Config, error) {
 	return &config, nil
 }
 
-func (c *Client) UpdateConfig(config *files.Config) error {
-	return c.send(http.MethodPut, "/api/v1/config", config, nil)
+func (c *Client) UpdateConfig(config *files.Config) (*ConfigUpdateResponse, error) {
+	var resp ConfigUpdateResponse
+	if err := c.send(http.MethodPut, "/api/v1/config", config, &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
 }
 
 // GetAnimes also returns the accounts whose list failed for this response (FailedAccountsHeader),

@@ -1,11 +1,45 @@
 package api
 
 import (
+	"AutoAnimeDownloader/src/internal/daemon"
 	"AutoAnimeDownloader/src/internal/files"
 	"AutoAnimeDownloader/src/internal/logger"
 	"encoding/json"
 	"net/http"
+	"path/filepath"
 )
+
+// ConfigUpdateResponse is what PUT /config answers.
+type ConfigUpdateResponse struct {
+	Message string `json:"message"`
+	// OldDownloadFolder is set when completed_anime_path changed and the previous download folder
+	// still holds torrent data: the torrents will download again at the new path and the old copy
+	// is left behind. The save already happened; this is the warning the UI and the CLI show.
+	OldDownloadFolder *OldDownloadFolder `json:"old_download_folder,omitempty"`
+}
+
+type OldDownloadFolder struct {
+	Path  string `json:"path"`
+	Bytes uint64 `json:"bytes"`
+}
+
+// oldDownloadFolderLeft reports the previous download folder when the library moved and that folder
+// still holds data. Moving the folder first and then repointing the config is the way that keeps the
+// data (decisions/034); a non-nil answer means it was not done, and nothing else would tell the user.
+func oldDownloadFolderLeft(previous, config *files.Config) *OldDownloadFolder {
+	if previous == nil {
+		return nil
+	}
+	oldPath := previous.DownloadPath()
+	if oldPath == "" || filepath.Clean(oldPath) == filepath.Clean(config.DownloadPath()) {
+		return nil
+	}
+	bytes := daemon.DownloadFolderBytes(oldPath)
+	if bytes == 0 {
+		return nil
+	}
+	return &OldDownloadFolder{Path: oldPath, Bytes: bytes}
+}
 
 func handleConfig(server *Server) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -115,7 +149,7 @@ func handleUpdateConfig(server *Server) http.HandlerFunc {
 			return
 		}
 
-		// Read before the save, to tell whether disable_seeding changed (below).
+		// Read before the save, to tell whether disable_seeding or the library path changed (below).
 		previous, err := server.FileManager.LoadConfigs()
 		if err != nil {
 			logger.Logger.Error().Err(err).Msg("Failed to load configs")
@@ -138,14 +172,23 @@ func handleUpdateConfig(server *Server) http.HandlerFunc {
 			// for the next pass would keep uploading for up to check_interval after it was turned on.
 			// Only when it changed: Ensure here would also apply a download path change, which is
 			// the pass's job. An incomplete config has no session yet; the first pass builds it right.
+			// When the path changed too, the pass applies both: an Ensure here would move the session
+			// before the user read the old_download_folder warning (decisions/034).
 			server.Torrents.SetUploadDisabled(config.DisableSeeding)
-			if path := config.DownloadPath(); path != "" && (previous == nil || previous.DisableSeeding != config.DisableSeeding) {
+			pathChanged := previous != nil && filepath.Clean(previous.DownloadPath()) != filepath.Clean(config.DownloadPath())
+			if path := config.DownloadPath(); path != "" && !pathChanged && (previous == nil || previous.DisableSeeding != config.DisableSeeding) {
 				if _, err := server.Torrents.Ensure(path); err != nil {
 					logger.Logger.Warn().Err(err).Msg("Failed to apply disable_seeding to the torrent session; the next pass retries")
 				}
 			}
 		}
 
-		JSONSuccess(w, http.StatusOK, map[string]string{"message": "Configuration updated successfully"})
+		resp := ConfigUpdateResponse{Message: "Configuration updated successfully"}
+		if old := oldDownloadFolderLeft(previous, &config); old != nil {
+			logger.Logger.Warn().Str("old", old.Path).Uint64("bytes", old.Bytes).Str("new", config.DownloadPath()).
+				Msg("The library moved but the old download folder still holds data: the torrents will download again at the new path. Move the old folder there to keep it")
+			resp.OldDownloadFolder = old
+		}
+		JSONSuccess(w, http.StatusOK, resp)
 	}
 }

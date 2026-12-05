@@ -300,3 +300,22 @@ func TestRemoveTorrentKeepingFiles_FolderIsNeverReported(t *testing.T) {
 		return false
 	})
 }
+
+// DownloadFolderBytes counts the torrent folders only: the root marker and .ignore are there in an
+// empty download folder too, and must not make a repointed library look like it left data behind.
+func TestDownloadFolderBytes_CountsTorrentFoldersOnly(t *testing.T) {
+	dir := t.TempDir()
+	if got := DownloadFolderBytes(filepath.Join(dir, "gone")); got != 0 {
+		t.Errorf("missing folder: got %d, want 0", got)
+	}
+	writeSized(t, filepath.Join(dir, ".aad_root"), 32)
+	writeSized(t, filepath.Join(dir, ".ignore"), 0)
+	if got := DownloadFolderBytes(dir); got != 0 {
+		t.Errorf("markers only: got %d, want 0", got)
+	}
+	writeSized(t, filepath.Join(dir, "abc123", "ep01.mkv"), 1000)
+	writeSized(t, filepath.Join(dir, "def456", "Show", "ep02.mkv"), 500)
+	if got := DownloadFolderBytes(dir); got != 1500 {
+		t.Errorf("got %d, want 1500", got)
+	}
+}

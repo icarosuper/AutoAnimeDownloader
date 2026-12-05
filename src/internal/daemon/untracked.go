@@ -90,6 +90,26 @@ func findUntracked(downloadPath string, saved []files.EpisodeStruct, torrents []
 	return items
 }
 
+// DownloadFolderBytes is what the torrent folders of the download folder at dir hold: the same
+// subfolders findUntracked reads, skipping the daemon's dotted markers. 0 when the folder is gone.
+// PUT /config asks it about the old download folder when completed_anime_path changes: a non-zero
+// answer means the library was repointed without moving the data, so the torrents download again
+// at the new path and the old copy is left with nothing that tracks it.
+func DownloadFolderBytes(dir string) uint64 {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0
+	}
+	var total uint64
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".") || !e.IsDir() {
+			continue
+		}
+		total += treeSize(filepath.Join(dir, e.Name()))
+	}
+	return total
+}
+
 // untrackedDirKey is a folder's key in notification_state: its name, which rain takes from the
 // torrent id. fallback is used when the torrent reports no DataDir.
 func untrackedDirKey(dataDir, fallback string) string {

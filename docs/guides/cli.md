@@ -78,6 +78,11 @@ object (`config set notifications '{…}'`) still works, but replaces it: a fiel
 is gone, webhooks included. A value under `notifications` / `notifications.webhooks` isn't echoed
 back after saving: webhook URLs and headers hold tokens.
 
+Changing `completed_anime_path` while the old `<path>/.torrents` still holds downloads saves, then
+prints a warning on stderr: on the next check or manual download the torrents download again at the
+new path and the old copy is left behind. To keep it, set the path back right away, move the library folder (with its
+`.torrents`) to the new place, then set the path to it.
+
 `priorities defaults` is the default torrent priority lists. To change one: `config set priorities.<list> …`.
 
 ## Animes

@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -327,7 +329,8 @@ func TestHandleUpdateConfig(t *testing.T) {
 		// it right away — and a save that didn't touch it must not, or Ensure would also apply a
 		// download path change that is the pass's job.
 		backend := torrents.NewFakeBackend()
-		fm := &mockFileManager{}
+		// Same path as the PUTs below: a path change leaves the session to the pass.
+		fm := &mockFileManager{configs: &files.Config{CompletedAnimePath: "/tmp/newcompleted", CheckInterval: 15}}
 		srv := &Server{State: state, FileManager: fm, Torrents: backend}
 		put := func(disable bool) {
 			t.Helper()
@@ -649,4 +652,93 @@ func TestHandleUpdateConfig_NoAniListAccount(t *testing.T) {
 			t.Fatalf("want 400 without a library, got %d", w.Code)
 		}
 	})
+}
+
+// Repointing completed_anime_path while the old download folder still holds torrents saves, and the
+// answer names that folder: the next pass downloads everything again at the new path and leaves the
+// old copy behind. Moving the folder first (old one gone) or a folder with only the markers is quiet.
+func TestHandleUpdateConfig_WarnsAboutTheOldDownloadFolder(t *testing.T) {
+	put := func(t *testing.T, oldLib, newLib string) ConfigUpdateResponse {
+		t.Helper()
+		fm := &mockFileManager{configs: &files.Config{CompletedAnimePath: oldLib, CheckInterval: 10}}
+		srv := &Server{State: daemon.NewState(), FileManager: fm}
+		body, _ := json.Marshal(files.Config{CompletedAnimePath: newLib, CheckInterval: 10})
+		w := httptest.NewRecorder()
+		handleUpdateConfig(srv)(w, httptest.NewRequest(http.MethodPut, "/api/v1/config", bytes.NewBuffer(body)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("status %d: %s", w.Code, w.Body.String())
+		}
+		var resp struct {
+			Data ConfigUpdateResponse `json:"data"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if fm.configs.CompletedAnimePath != newLib {
+			t.Errorf("the config was not saved: %q", fm.configs.CompletedAnimePath)
+		}
+		return resp.Data
+	}
+	writeFile := func(t *testing.T, path string, size int) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, make([]byte, size), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("old folder with torrents", func(t *testing.T) {
+		base := t.TempDir()
+		oldLib, newLib := filepath.Join(base, "old"), filepath.Join(base, "new")
+		writeFile(t, filepath.Join(oldLib, ".torrents", "abc", "ep01.mkv"), 2048)
+		got := put(t, oldLib, newLib)
+		want := &OldDownloadFolder{Path: filepath.Join(oldLib, ".torrents"), Bytes: 2048}
+		if got.OldDownloadFolder == nil || *got.OldDownloadFolder != *want {
+			t.Errorf("old_download_folder = %+v, want %+v", got.OldDownloadFolder, want)
+		}
+	})
+	t.Run("old folder already moved", func(t *testing.T) {
+		base := t.TempDir()
+		if got := put(t, filepath.Join(base, "old"), filepath.Join(base, "new")); got.OldDownloadFolder != nil {
+			t.Errorf("old_download_folder = %+v, want none", got.OldDownloadFolder)
+		}
+	})
+	t.Run("old folder with only the markers", func(t *testing.T) {
+		base := t.TempDir()
+		oldLib := filepath.Join(base, "old")
+		writeFile(t, filepath.Join(oldLib, ".torrents", ".aad_root"), 32)
+		if got := put(t, oldLib, filepath.Join(base, "new")); got.OldDownloadFolder != nil {
+			t.Errorf("old_download_folder = %+v, want none", got.OldDownloadFolder)
+		}
+	})
+	t.Run("same path", func(t *testing.T) {
+		base := t.TempDir()
+		lib := filepath.Join(base, "lib")
+		writeFile(t, filepath.Join(lib, ".torrents", "abc", "ep01.mkv"), 2048)
+		if got := put(t, lib, lib+"/"); got.OldDownloadFolder != nil {
+			t.Errorf("old_download_folder = %+v, want none", got.OldDownloadFolder)
+		}
+	})
+}
+
+// A save that changes the path AND disable_seeding leaves the session where it is: rebuilding it
+// here would move it to the new path before the user read the old_download_folder warning.
+func TestHandleUpdateConfig_PathChangeLeavesTheSessionToThePass(t *testing.T) {
+	backend := torrents.NewFakeBackend()
+	fm := &mockFileManager{configs: &files.Config{CompletedAnimePath: "/tmp/old", CheckInterval: 10}}
+	srv := &Server{State: daemon.NewState(), FileManager: fm, Torrents: backend}
+	body, _ := json.Marshal(files.Config{CompletedAnimePath: "/tmp/new", CheckInterval: 10, DisableSeeding: true})
+	w := httptest.NewRecorder()
+	handleUpdateConfig(srv)(w, httptest.NewRequest(http.MethodPut, "/api/v1/config", bytes.NewBuffer(body)))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+	if calls := backend.EnsureCalls(); len(calls) != 0 {
+		t.Errorf("Ensure called with %v, want no call", calls)
+	}
+	if !backend.UploadDisabled {
+		t.Error("the upload setting must still be stored for the pass")
+	}
 }

@@ -3,9 +3,12 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 
+	"AutoAnimeDownloader/src/internal/api"
 	"AutoAnimeDownloader/src/internal/files"
+	"AutoAnimeDownloader/src/internal/notifications"
 
 	"github.com/urfave/cli/v2"
 )
@@ -109,16 +112,29 @@ func handleConfigSet(key, value string) error {
 		return fmt.Errorf("failed to decode config: %w", err)
 	}
 
-	if err := mapClientError(client.UpdateConfig(&updated)); err != nil {
-		return err
+	resp, err := client.UpdateConfig(&updated)
+	if err != nil {
+		return mapClientError(err)
 	}
 
 	if outputJSON {
-		outputJSONResponse(map[string]string{"message": "Configuration updated"})
+		outputJSONResponse(resp)
 		return nil
 	}
 	fmt.Println(configSetSummary(key, value))
+	if old := resp.OldDownloadFolder; old != nil {
+		fmt.Fprintln(os.Stderr, oldDownloadFolderWarning(old))
+	}
 	return nil
+}
+
+// oldDownloadFolderWarning is printed when the library moved and the old download folder was left
+// with data: the save went through, but the torrents will download again at the new path.
+func oldDownloadFolderWarning(old *api.OldDownloadFolder) string {
+	return fmt.Sprintf("Warning: the old download folder %s still holds %s. The torrents will download again at the new path "+
+		"(on the next check or manual download) and that copy is left behind. To keep it, set completed_anime_path back "+
+		"right away, move the library folder (with its .torrents) to the new place, and point the path at it.",
+		old.Path, notifications.Gigabytes(old.Bytes))
 }
 
 // configSetSummary is the line `config set` prints. It echoes the value so a mistyped one shows up,

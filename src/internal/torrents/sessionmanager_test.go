@@ -1,10 +1,21 @@
 package torrents
 
 import (
+	"bytes"
+	"crypto/sha1"
+	"encoding/hex"
 	"errors"
+	"io"
+	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
+
+	"AutoAnimeDownloader/src/internal/logger"
+
+	"github.com/cenkalti/rain/v2/torrent"
+	"github.com/rs/zerolog"
 )
 
 // newTestManager returns a SessionManager whose resume database lives in a temp dir, plus a
@@ -251,6 +262,72 @@ func TestNewSessionManager_AADDisableDHT(t *testing.T) {
 			cfg := rainConfig("/dl", "/db", m.sessionOpts)
 			if cfg.DHTEnabled != tc.wantDHT {
 				t.Errorf("DHTEnabled = %v, want %v", cfg.DHTEnabled, tc.wantDHT)
+			}
+		})
+	}
+}
+
+// tinyTorrent is a bencoded single-file .torrent (one 16 KiB piece) and its info hash. Adding it
+// gives rain metadata without peers, so the session knows the torrent's folder.
+func tinyTorrent(t *testing.T) (io.Reader, string) {
+	t.Helper()
+	info := "d6:lengthi16384e4:name8:ep01.mkv12:piece lengthi16384e6:pieces20:" + strings.Repeat("x", 20) + "e"
+	sum := sha1.Sum([]byte(info))
+	return strings.NewReader("d4:info" + info + "e"), hex.EncodeToString(sum[:])
+}
+
+// A torrent whose folder is missing from this session's DataDir is removed with a Warn that says
+// nothing was deleted: rain reports success either way, and on 2026-10-25 a session opened at the
+// wrong path logged "removed" for folders that stayed on the real drive (decisions/137). A magnet
+// without metadata has no folder yet and is not warned about.
+func TestSessionRemove_WarnsWhenTheDataFolderIsMissing(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		magnet   bool
+		makeDir  bool
+		keepData bool
+		wantWarn bool
+	}{
+		{name: "folder missing", wantWarn: true},
+		{name: "folder present", makeDir: true},
+		{name: "keeping the data", keepData: true},
+		{name: "magnet without metadata", magnet: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, pathA, _ := newTestManager(t)
+			if _, err := m.Ensure(pathA); err != nil {
+				t.Fatalf("Ensure: %v", err)
+			}
+			var hash string
+			if tc.magnet {
+				hash = "0123456789abcdef0123456789abcdef01234567"
+				if _, err := m.Add("magnet:?xt=urn:btih:" + hash); err != nil {
+					t.Fatalf("Add: %v", err)
+				}
+			} else {
+				r, h := tinyTorrent(t)
+				hash = h
+				// Stopped, so rain does not allocate the folder behind the test's back.
+				if _, err := m.session.ses.AddTorrent(r, &torrent.AddTorrentOptions{ID: hash, Stopped: true}); err != nil {
+					t.Fatalf("AddTorrent: %v", err)
+				}
+			}
+			if tc.makeDir {
+				if err := os.MkdirAll(filepath.Join(pathA, hash), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			var buf bytes.Buffer
+			original := logger.Logger
+			logger.Logger = zerolog.New(&buf).Level(zerolog.WarnLevel)
+			t.Cleanup(func() { logger.Logger = original })
+
+			if err := m.Remove(hash, tc.keepData); err != nil {
+				t.Fatalf("Remove: %v", err)
+			}
+			if got := strings.Contains(buf.String(), "nothing was deleted on disk"); got != tc.wantWarn {
+				t.Errorf("warned = %v, want %v; log: %s", got, tc.wantWarn, buf.String())
 			}
 		})
 	}

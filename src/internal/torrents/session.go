@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 
@@ -151,9 +152,27 @@ func (s *Session) Files(hash string) ([]FileInfo, error) {
 	return out, nil
 }
 
+// Remove deletes the data under the torrent's folder in THIS session's DataDir. rain does not
+// complain when that folder is missing, so a session opened at the wrong path (the config incident
+// of 2026-10-25, decisions/137) logged "removed" while the real files stayed elsewhere. The Warn
+// below is what says so (decisions/034); the folder is read before rain deletes it. It cannot catch a session that
+// already wrote partial files at the wrong path: that folder exists, and only the old one is real.
 func (s *Session) Remove(hash string, keepData bool) error {
+	var missingDir string
+	if t := s.ses.GetTorrent(hash); t != nil && !keepData {
+		// Only with metadata: a magnet that never got it has no folder yet, and that is normal.
+		if _, err := t.Files(); err == nil {
+			if _, err := os.Stat(t.Dir()); os.IsNotExist(err) {
+				missingDir = t.Dir()
+			}
+		}
+	}
 	if err := s.ses.RemoveTorrent(hash, keepData); err != nil {
 		return fmt.Errorf("failed to remove torrent %s: %w", hash, err)
+	}
+	if missingDir != "" {
+		logger.Logger.Warn().Str("hash", hash).Str("path", missingDir).
+			Msg("Removed the torrent, but its data folder was not there: nothing was deleted on disk. If the download folder moved, the files are still at the old path")
 	}
 	return nil
 }

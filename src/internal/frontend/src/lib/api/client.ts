@@ -390,8 +390,15 @@ export async function getConfig(): Promise<Config> {
   return apiRequest<Config>('GET', '/config')
 }
 
-export async function updateConfig(config: Config): Promise<void> {
-  return apiRequest<void>('PUT', '/config', config)
+/** What PUT /config answers. old_download_folder: the library moved and the old download folder
+ * still holds torrents; the save went through, the UI only warns. */
+export interface ConfigUpdateResult {
+  message: string
+  old_download_folder?: { path: string; bytes: number }
+}
+
+export async function updateConfig(config: Config): Promise<ConfigUpdateResult> {
+  return apiRequest<ConfigUpdateResult>('PUT', '/config', config)
 }
 
 export async function getPriorityDefaults(): Promise<Priorities> {
