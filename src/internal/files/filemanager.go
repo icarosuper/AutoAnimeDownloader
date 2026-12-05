@@ -52,6 +52,12 @@ type EpisodeStruct struct {
 	EpisodeNumber      int       `json:"episode_number"`
 	DownloadDate       time.Time `json:"download_date"`
 	ManuallyManaged    bool      `json:"manually_managed,omitempty"`
+	// ManualUntilListed qualifies ManuallyManaged: the record is manual only because a standalone
+	// anime's picker magnet wrote it, not because the user locked it. When a list adopts the anime
+	// (appendStandaloneAnimes drops the standalone record), ReleaseUntilListed turns it automatic,
+	// so the list's statuses and progress clean it up like any downloaded episode (decisions/139).
+	// Anything that sets ManuallyManaged on purpose clears it.
+	ManualUntilListed bool `json:"manual_until_listed,omitempty"`
 	// IsBatch marks episodes that came from a batch/movie torrent (multiple episodes share
 	// one EpisodeHash; library files keep raw names, never Jellyfin-renamed).
 	IsBatch bool `json:"is_batch,omitempty"`
@@ -745,6 +751,30 @@ func (m *FileManager) BlockEpisode(key EpisodeKey) error {
 	return m.saveBlockedEpisodesLocked(append(keys, key))
 }
 
+// ReleaseUntilListed turns automatic the records of animeID that were manual only while it was a
+// standalone (ManualUntilListed). Records the user locked are left alone. Returns how many changed.
+func (m *FileManager) ReleaseUntilListed(animeID int) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	episodes, err := m.loadSavedEpisodesLocked()
+	if err != nil {
+		return 0, err
+	}
+	released := 0
+	for i, ep := range episodes {
+		if ep.AnimeID == animeID && ep.ManualUntilListed {
+			episodes[i].ManuallyManaged = false
+			episodes[i].ManualUntilListed = false
+			released++
+		}
+	}
+	if released == 0 {
+		return 0, nil
+	}
+	return released, m.saveEpisodesLocked(episodes)
+}
+
 func (m *FileManager) UnmanageEpisode(key EpisodeKey) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -758,6 +788,7 @@ func (m *FileManager) UnmanageEpisode(key EpisodeKey) error {
 	for i, ep := range episodes {
 		if ep.Key() == key {
 			episodes[i].ManuallyManaged = false
+			episodes[i].ManualUntilListed = false
 			found = true
 			break
 		}

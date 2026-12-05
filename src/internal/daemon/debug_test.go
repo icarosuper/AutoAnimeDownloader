@@ -31,6 +31,7 @@ func (m *debugMockFileManager) LoadBlockedEpisodes() ([]files.EpisodeKey, error)
 func (m *debugMockFileManager) BlockEpisode(key files.EpisodeKey) error                 { return nil }
 func (m *debugMockFileManager) UnblockEpisode(key files.EpisodeKey) error               { return nil }
 func (m *debugMockFileManager) UnmanageEpisode(key files.EpisodeKey) error              { return nil }
+func (m *debugMockFileManager) ReleaseUntilListed(int) (int, error)                     { return 0, nil }
 func (m *debugMockFileManager) LoadAllAnimeSettings() (map[int]files.AnimeSettings, error) {
 	return nil, nil
 }

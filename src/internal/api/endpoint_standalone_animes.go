@@ -201,8 +201,10 @@ func handleStandaloneAnimeRemove(server *Server) http.HandlerFunc {
 		// Without delete_episodes the files stay — and ManuallyManaged is what protects them.
 		// Without the standalone record the anime drops out of the pass, so its episodes would
 		// hit identifyEpisodesNotInWatching on the next cycle and vanish from disk unasked.
+		// A user lock now, not the picker's: a list adopting the anime later must not release it.
 		for i := range group {
 			group[i].ManuallyManaged = true
+			group[i].ManualUntilListed = false
 		}
 		if err := server.FileManager.UpsertEpisodes(group); err != nil {
 			logger.Logger.Error().Err(err).Int("media_id", id).Msg("Failed to mark the episodes as manually managed")

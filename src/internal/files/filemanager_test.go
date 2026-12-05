@@ -370,3 +370,48 @@ func TestAnimeIDsMarker_RoundTrip(t *testing.T) {
 		t.Fatalf("the marker must not depend on config.json: marked=%v err=%v", marked, err)
 	}
 }
+
+func TestReleaseUntilListed(t *testing.T) {
+	m := newTestManager(t)
+	if err := m.UpsertEpisodes([]EpisodeStruct{
+		{AnimeID: 100, EpisodeNumber: 1, ManuallyManaged: true, ManualUntilListed: true},
+		{AnimeID: 100, EpisodeNumber: 2, ManuallyManaged: true},
+		{AnimeID: 200, EpisodeNumber: 1, ManuallyManaged: true, ManualUntilListed: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	n, err := m.ReleaseUntilListed(100)
+	if err != nil || n != 1 {
+		t.Fatalf("want 1 released, got %d, %v", n, err)
+	}
+	saved, err := m.LoadSavedEpisodes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ep := range saved {
+		manual := ep.AnimeID != 100 || ep.EpisodeNumber != 1
+		if ep.ManuallyManaged != manual {
+			t.Errorf("anime %d ep %d: manual=%v, want %v", ep.AnimeID, ep.EpisodeNumber, ep.ManuallyManaged, manual)
+		}
+	}
+	if n, _ := m.ReleaseUntilListed(100); n != 0 {
+		t.Errorf("a second release must find nothing, got %d", n)
+	}
+}
+
+// Releasing by hand (the episode's release button) also drops the picker marker.
+func TestUnmanageEpisode_ClearsManualUntilListed(t *testing.T) {
+	m := newTestManager(t)
+	key := EpisodeKey{AnimeID: 100, Episode: 1}
+	if err := m.UpsertEpisodes([]EpisodeStruct{{AnimeID: 100, EpisodeNumber: 1, ManuallyManaged: true, ManualUntilListed: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.UnmanageEpisode(key); err != nil {
+		t.Fatal(err)
+	}
+	saved, _ := m.LoadSavedEpisodes()
+	if saved[0].ManuallyManaged || saved[0].ManualUntilListed {
+		t.Errorf("want both cleared, got %+v", saved[0])
+	}
+}

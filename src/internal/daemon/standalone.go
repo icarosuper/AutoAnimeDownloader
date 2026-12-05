@@ -35,14 +35,18 @@ import (
 //     fetched in a single query.
 //     There's no media status filter here on purpose — whoever asked for the anime by hand wants it
 //     tracked while it's NOT_YET_RELEASED too, which is half the point of the feature.
-func appendStandaloneAnimes(fileManager FileManagerInterface, merged []anilist.MediaList, standaloneIDs []int) []anilist.MediaList {
+func appendStandaloneAnimes(fileManager FileManagerInterface, merged []anilist.MediaList, standaloneIDs []int, excludedLists []string) []anilist.MediaList {
 	if len(standaloneIDs) == 0 {
 		return merged
 	}
 
 	inList := make(map[int]bool, len(merged))
+	blacklisted := make(map[int]bool)
 	for _, ml := range merged {
 		inList[ml.Media.Id] = true
+		if animeIsInExcludedList(ml, excludedLists) {
+			blacklisted[ml.Media.Id] = true
+		}
 	}
 
 	pending := make([]int, 0, len(standaloneIDs))
@@ -58,6 +62,20 @@ func appendStandaloneAnimes(fileManager FileManagerInterface, merged []anilist.M
 		}
 		logger.Logger.Info().Int("media_id", mediaID).
 			Msg("Standalone anime is now in an AniList list; dropped its standalone record")
+		// The list owns it now: what the picker downloaded while it was a standalone follows the
+		// list from here on (decisions/139). Not when the adopting entry is blacklisted: that is
+		// "keep what I downloaded, download nothing else", and released records would be deleted
+		// by the blacklist (decisions/121). A failure leaves the records manual, the old behavior.
+		if blacklisted[mediaID] {
+			continue
+		}
+		if n, err := fileManager.ReleaseUntilListed(mediaID); err != nil {
+			logger.Logger.Warn().Err(err).Int("media_id", mediaID).
+				Msg("Failed to release the standalone's picker episodes to automatic management")
+		} else if n > 0 {
+			logger.Logger.Info().Int("media_id", mediaID).Int("episodes", n).
+				Msg("Released the standalone's picker episodes to automatic management")
+		}
 	}
 	if len(pending) == 0 {
 		return merged
@@ -198,6 +216,20 @@ func DownloadStandaloneAnimeWithMagnet(fm FileManagerInterface, backend torrents
 	if len(records) == 0 {
 		return 0, nil
 	}
+	// Through the merge, not a bare upsert: an episode the user had already locked by hand keeps a
+	// lock that adoption never releases (decisions/027, decisions/139).
+	saved, err := fm.LoadSavedEpisodes()
+	if err != nil {
+		rollbackStandaloneID(fm, mediaID)
+		return 0, fmt.Errorf("failed to load saved episodes: %w", err)
+	}
+	existing := make(map[files.EpisodeKey]files.EpisodeStruct, len(saved))
+	for _, ep := range saved {
+		existing[ep.Key()] = ep
+	}
+	for i := range records {
+		records[i] = mergeSavedEpisode(existing[records[i].Key()], records[i])
+	}
 	if err := fm.UpsertEpisodes(records); err != nil {
 		rollbackStandaloneID(fm, mediaID)
 		return 0, fmt.Errorf("failed to save episodes: %w", err)
@@ -284,15 +316,18 @@ func movieMagnetRecords(anime anilist.MediaList, mediaID int, title, hash string
 
 func magnetEpisodeRecord(mediaID int, title, hash string, episode int, now time.Time, isBatch bool, batchStart, batchEnd int) files.EpisodeStruct {
 	return files.EpisodeStruct{
-		AnimeID:         mediaID,
-		AnimeName:       title,
-		EpisodeHash:     hash,
-		EpisodeName:     fmt.Sprintf("%s - Episode %d", title, episode),
-		EpisodeNumber:   episode,
-		IsBatch:         isBatch,
-		BatchStart:      batchStart,
-		BatchEnd:        batchEnd,
-		DownloadDate:    now,
-		ManuallyManaged: true,
+		AnimeID:       mediaID,
+		AnimeName:     title,
+		EpisodeHash:   hash,
+		EpisodeName:   fmt.Sprintf("%s - Episode %d", title, episode),
+		EpisodeNumber: episode,
+		IsBatch:       isBatch,
+		BatchStart:    batchStart,
+		BatchEnd:      batchEnd,
+		DownloadDate:  now,
+		// Manual while the anime is a standalone: no list tracks it, and the pass must not prune
+		// what the user picked. A list adopting it releases these (decisions/139).
+		ManuallyManaged:   true,
+		ManualUntilListed: true,
 	}
 }

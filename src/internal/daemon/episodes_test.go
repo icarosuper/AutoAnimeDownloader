@@ -32,14 +32,15 @@ func fakeWithTorrents(hashes ...string) *torrents.FakeBackend {
 
 // mockFileManagerForEpisodes implements FileManagerInterface minimally for episode tests.
 type mockFileManagerForEpisodes struct {
-	deletedEpisodeKeys []files.EpisodeKey
-	blockedEpisodeKeys []files.EpisodeKey
-	blockErr           error
-	standaloneAnimes   []int
-	removedStandalone  []int
-	savedEpisodes      []files.EpisodeStruct
-	settings           map[int]files.AnimeSettings
-	upsertErr          error
+	deletedEpisodeKeys  []files.EpisodeKey
+	blockedEpisodeKeys  []files.EpisodeKey
+	blockErr            error
+	standaloneAnimes    []int
+	removedStandalone   []int
+	releasedUntilListed []int
+	savedEpisodes       []files.EpisodeStruct
+	settings            map[int]files.AnimeSettings
+	upsertErr           error
 }
 
 func (m *mockFileManagerForEpisodes) LoadConfigs() (*files.Config, error) { return nil, nil }
@@ -80,6 +81,20 @@ func (m *mockFileManagerForEpisodes) BlockEpisode(key files.EpisodeKey) error {
 }
 func (m *mockFileManagerForEpisodes) UnblockEpisode(files.EpisodeKey) error  { return nil }
 func (m *mockFileManagerForEpisodes) UnmanageEpisode(files.EpisodeKey) error { return nil }
+
+// ReleaseUntilListed mirrors FileManager's: picker records of the anime turn automatic.
+func (m *mockFileManagerForEpisodes) ReleaseUntilListed(animeID int) (int, error) {
+	m.releasedUntilListed = append(m.releasedUntilListed, animeID)
+	n := 0
+	for i, ep := range m.savedEpisodes {
+		if ep.AnimeID == animeID && ep.ManualUntilListed {
+			m.savedEpisodes[i].ManuallyManaged = false
+			m.savedEpisodes[i].ManualUntilListed = false
+			n++
+		}
+	}
+	return n, nil
+}
 func (m *mockFileManagerForEpisodes) LoadAllAnimeSettings() (map[int]files.AnimeSettings, error) {
 	return nil, nil
 }
@@ -1666,5 +1681,31 @@ func TestDeleteEpisodesByStatus_NewEpisodesProtectSharedTorrent(t *testing.T) {
 
 	if _, ok := backend.Get(hash); !ok {
 		t.Fatal("status deletion of S1 must not drop the pack S2 just adopted")
+	}
+}
+
+// mergeSavedEpisode keeps a record releasable only when no side carries a lock the user set
+// (decisions/139).
+func TestMergeSavedEpisode_ManualUntilListed(t *testing.T) {
+	picker := files.EpisodeStruct{ManuallyManaged: true, ManualUntilListed: true}
+	userLock := files.EpisodeStruct{ManuallyManaged: true}
+	auto := files.EpisodeStruct{}
+	cases := []struct {
+		name               string
+		existing, updated  files.EpisodeStruct
+		wantManual, wantUL bool
+	}{
+		{"automatic re-download over a picker record stays releasable", picker, auto, true, true},
+		{"a picker record over a user lock stays locked", userLock, picker, true, false},
+		{"a user lock over a picker record stays locked", picker, userLock, true, false},
+		{"automatic over automatic", auto, auto, false, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := mergeSavedEpisode(c.existing, c.updated)
+			if got.ManuallyManaged != c.wantManual || got.ManualUntilListed != c.wantUL {
+				t.Errorf("got manual=%v until_listed=%v, want %v/%v", got.ManuallyManaged, got.ManualUntilListed, c.wantManual, c.wantUL)
+			}
+		})
 	}
 }

@@ -28,6 +28,7 @@ type FileManagerInterface interface {
 	BlockEpisode(key files.EpisodeKey) error
 	UnblockEpisode(key files.EpisodeKey) error
 	UnmanageEpisode(key files.EpisodeKey) error
+	ReleaseUntilListed(animeID int) (int, error)
 	LoadAllAnimeSettings() (map[int]files.AnimeSettings, error)
 	LoadAnimeSettings(animeID int) (*files.AnimeSettings, error)
 	SaveAnimeSettings(animeID int, settings files.AnimeSettings) error

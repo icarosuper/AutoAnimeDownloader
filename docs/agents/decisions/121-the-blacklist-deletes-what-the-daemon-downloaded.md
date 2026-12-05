@@ -44,3 +44,9 @@ episodes and some downloaded by the daemon loses only the daemon's.
 the blacklist delete `manually_managed` records; keeping the standalone record of a blacklisted
 anime "to remember the intent", since the files already carry it; letting a standalone record survive
 once the anime shows up blacklisted in a processed list.
+
+**Amendment (see [#139](139-a-standalones-picker-episodes-are-manual-only.md)):** the records the
+standalone picker writes carry `ManualUntilListed`, and a list adopting the anime releases them to
+automatic — **except** when the adopting entry is blacklisted, which is this entry's case: those
+stay manual and the blacklist spares them, as above. Adopted by a list that doesn't exclude it, they
+follow that list's statuses and progress like any downloaded episode.

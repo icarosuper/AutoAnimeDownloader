@@ -413,7 +413,9 @@ separate `anilistId` field.
 
 **Vocabulary — never call a standalone anime "manual".** Standalone = tracked without being on any
 AniList list. "Manual" already means something else: the user touched that episode by hand
-(`ManuallyManaged`, `ManualDownloadEpisode`). The files are `standalone.go`, `standalone_guard.go`,
+(`ManuallyManaged`, `ManualDownloadEpisode`). The one overlap: the standalone picker's records are
+`ManuallyManaged` with `ManualUntilListed`, and a list adopting the anime releases them to automatic
+([decisions/139](decisions/139-a-standalones-picker-episodes-are-manual-only.md)). The files are `standalone.go`, `standalone_guard.go`,
 `endpoint_standalone_animes.go` and `endpoint_anilist_search.go`. `standaloneGuard` is **one
 blocking rule with two consumers** (the `POST` and the search handler), so "the front does not let
 you click" and "the back returns an error" agree by construction.

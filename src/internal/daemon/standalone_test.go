@@ -162,6 +162,47 @@ func TestSearchAnilist_StandaloneAdoptedByListIsRemovedFromFile(t *testing.T) {
 	}
 }
 
+// The Bocchi case (decisions/139): the picker's records were manual only because the anime was a
+// standalone. Once a list adopts it they follow the list; a lock the user set stays.
+func TestSearchAnilist_AdoptionReleasesThePickerRecords(t *testing.T) {
+	defer mockAniListRouter(t, listWithAnime100, mediaForAnime100)()
+
+	fm := &mockFileManagerForEpisodes{
+		standaloneAnimes: []int{100},
+		savedEpisodes: []files.EpisodeStruct{
+			{AnimeID: 100, EpisodeNumber: 1, ManuallyManaged: true, ManualUntilListed: true},
+			{AnimeID: 100, EpisodeNumber: 2, ManuallyManaged: true}, // a hand download
+			{AnimeID: 200, EpisodeNumber: 1, ManuallyManaged: true, ManualUntilListed: true},
+		},
+	}
+	if _, err := searchAnilist(fm, standaloneTestConfig(), []int{100}); err != nil {
+		t.Fatalf("searchAnilist: %v", err)
+	}
+
+	if ep := fm.savedEpisodes[0]; ep.ManuallyManaged || ep.ManualUntilListed {
+		t.Errorf("the picker record of the adopted anime must turn automatic, got %+v", ep)
+	}
+	if !fm.savedEpisodes[1].ManuallyManaged {
+		t.Error("a hand download stays manual after adoption")
+	}
+	if !fm.savedEpisodes[2].ManuallyManaged {
+		t.Error("another standalone's picker record is not touched")
+	}
+}
+
+// Still a standalone, nothing is released: the records keep protecting what the user picked.
+func TestSearchAnilist_StandaloneNotAdoptedKeepsThePickerRecordsManual(t *testing.T) {
+	defer mockAniListRouter(t, emptyAniListPage, mediaForAnime100)()
+
+	fm := &mockFileManagerForEpisodes{standaloneAnimes: []int{100}}
+	if _, err := searchAnilist(fm, standaloneTestConfig(), []int{100}); err != nil {
+		t.Fatalf("searchAnilist: %v", err)
+	}
+	if len(fm.releasedUntilListed) != 0 {
+		t.Errorf("nothing may be released while the anime is a standalone, released: %v", fm.releasedUntilListed)
+	}
+}
+
 // TestSearchAnilist_StandaloneOutsideDownloadStatusesStays: an anime in PLANNING does not
 // appear in the set the daemon processes, so the standalone record remains the only reason
 // it is verified — and the most obvious use case of the feature.
@@ -220,7 +261,7 @@ func TestAppendStandaloneAnimes_InjectsSavedProgress(t *testing.T) {
 
 	fm := &mockFileManagerForEpisodes{settings: map[int]files.AnimeSettings{500: {Progress: 48}}}
 
-	merged := appendStandaloneAnimes(fm, nil, []int{500})
+	merged := appendStandaloneAnimes(fm, nil, []int{500}, nil)
 
 	if len(merged) != 1 {
 		t.Fatalf("want 1 anime, got %d", len(merged))
@@ -238,7 +279,7 @@ func TestAppendStandaloneAnimes_InjectsSavedProgress(t *testing.T) {
 func TestAppendStandaloneAnimes_NoSettingsMeansZeroProgress(t *testing.T) {
 	defer mockAniListRouter(t, `{"data": {"Page": {"mediaList": []}}}`, mediaForAnime500)()
 
-	merged := appendStandaloneAnimes(&mockFileManagerForEpisodes{}, nil, []int{500})
+	merged := appendStandaloneAnimes(&mockFileManagerForEpisodes{}, nil, []int{500}, nil)
 
 	if len(merged) != 1 || merged[0].Progress != 0 {
 		t.Errorf("want Progress 0, got %+v", merged)
@@ -291,8 +332,8 @@ func TestDownloadStandaloneAnimeWithMagnet_WritesOnlyCoveredEpisodes(t *testing.
 		if !ep.IsBatch || ep.BatchStart != 1 || ep.BatchEnd != 12 {
 			t.Errorf("episode %d: want IsBatch 1-12, got IsBatch=%v %d-%d", ep.EpisodeNumber, ep.IsBatch, ep.BatchStart, ep.BatchEnd)
 		}
-		if !ep.ManuallyManaged {
-			t.Errorf("episode %d: want ManuallyManaged", ep.EpisodeNumber)
+		if !ep.ManuallyManaged || !ep.ManualUntilListed {
+			t.Errorf("episode %d: want ManuallyManaged until a list adopts the anime", ep.EpisodeNumber)
 		}
 		if ep.EpisodeHash == "" {
 			t.Errorf("episode %d: empty hash", ep.EpisodeNumber)
@@ -455,5 +496,54 @@ func TestDownloadStandaloneAnimeWithMagnet_EmptyNameFallsBackToMagnetDN(t *testi
 	}
 	if n != 12 {
 		t.Fatalf("want the 12 episodes the dn declares, got %d", n)
+	}
+}
+
+// decisions/121 over decisions/139: a standalone adopted by a blacklisted entry keeps its picker
+// records manual — "keep what I downloaded, download nothing else". Released, the blacklist would
+// delete them.
+func TestAppendStandaloneAnimes_BlacklistedAdoptionKeepsThePickerRecords(t *testing.T) {
+	fm := &mockFileManagerForEpisodes{
+		standaloneAnimes: []int{100, 200},
+		savedEpisodes: []files.EpisodeStruct{
+			{AnimeID: 100, EpisodeNumber: 1, ManuallyManaged: true, ManualUntilListed: true},
+			{AnimeID: 200, EpisodeNumber: 1, ManuallyManaged: true, ManualUntilListed: true},
+		},
+	}
+	merged := []anilist.MediaList{
+		{Media: anilist.Media{Id: 100}, CustomLists: anilist.CustomLists{"AutoDownloader": true}},
+		{Media: anilist.Media{Id: 200}, CustomLists: anilist.CustomLists{"AutoDownloader": false}},
+	}
+
+	appendStandaloneAnimes(fm, merged, []int{100, 200}, []string{"AutoDownloader"})
+
+	if !fm.savedEpisodes[0].ManuallyManaged {
+		t.Error("adopted while blacklisted: the picker record must stay manual")
+	}
+	if fm.savedEpisodes[1].ManuallyManaged {
+		t.Error("adopted by a list that doesn't exclude it: the picker record turns automatic")
+	}
+	if !containsID(fm.removedStandalone, 100) || !containsID(fm.removedStandalone, 200) {
+		t.Errorf("both standalone records are consumed either way (decisions/121), removed: %v", fm.removedStandalone)
+	}
+}
+
+// The picker goes through the merge: an episode the user had locked by hand before keeps a lock
+// that adoption never releases (decisions/027).
+func TestDownloadStandaloneAnimeWithMagnet_KeepsAnExistingUserLock(t *testing.T) {
+	defer mockAniListRouter(t, emptyAniListPage, mediaForFrierenSeason2)()
+
+	fm := &mockFileManagerForEpisodes{savedEpisodes: []files.EpisodeStruct{
+		{AnimeID: 700, EpisodeNumber: 3, EpisodeHash: "old", ManuallyManaged: true},
+	}}
+	name := "[SubsPlease] Frieren Season 2 (01-12) [1080p]"
+	if _, err := DownloadStandaloneAnimeWithMagnet(fm, torrents.NewFakeBackend(), standaloneTestConfig(), 700, standaloneMagnet, name, 0, 0); err != nil {
+		t.Fatalf("DownloadStandaloneAnimeWithMagnet: %v", err)
+	}
+	for _, ep := range fm.savedEpisodes {
+		want := ep.EpisodeNumber != 3
+		if !ep.ManuallyManaged || ep.ManualUntilListed != want {
+			t.Errorf("episode %d: manual=%v until_listed=%v, want until_listed=%v", ep.EpisodeNumber, ep.ManuallyManaged, ep.ManualUntilListed, want)
+		}
 	}
 }

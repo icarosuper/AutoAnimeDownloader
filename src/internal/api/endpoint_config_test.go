@@ -149,6 +149,8 @@ func (m *mockFileManager) UnblockEpisode(key files.EpisodeKey) error {
 	return nil
 }
 
+func (m *mockFileManager) ReleaseUntilListed(int) (int, error) { return 0, nil }
+
 func (m *mockFileManager) UnmanageEpisode(key files.EpisodeKey) error {
 	for i, ep := range m.episodes {
 		if ep.Key() == key {

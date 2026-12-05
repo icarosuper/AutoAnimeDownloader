@@ -150,3 +150,4 @@ do not edit by hand.
 - [**#136** — A webhook's message is formatted in the dialect the request already tells its service, and plain without a sign](136-a-webhooks-message-is-markdown-only-when-its.md)
 - [**#137** — An unreadable config.json stops the daemon's work, it is never replaced by the defaults](137-an-unreadable-configjson-stops-the-daemons-work-it.md)
 - [**#138** — An anime missing from the pass is deleted as off-list only when every list was read in full](138-an-anime-missing-from-the-pass-is-deleted-as-off.md)
+- [**#139** — A standalone's picker episodes are manual only until a list adopts the anime](139-a-standalones-picker-episodes-are-manual-only.md)

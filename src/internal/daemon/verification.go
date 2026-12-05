@@ -776,7 +776,7 @@ func searchAnilist(fileManager FileManagerInterface, configs *files.Config, stan
 	// AFTER the dedupe, never before: the real entry has to win. DedupeByMedia keeps the LOWEST
 	// progress, so the Progress 0 of GetMediaByID's synthetic MediaList would win and the daemon would
 	// go back to downloading already-watched episodes.
-	merged.Data.Page.MediaList = appendStandaloneAnimes(fileManager, merged.Data.Page.MediaList, standaloneIDs)
+	merged.Data.Page.MediaList = appendStandaloneAnimes(fileManager, merged.Data.Page.MediaList, standaloneIDs, configs.ExcludedLists)
 
 	logger.Logger.Info().
 		Strs("usernames", configs.AnilistUsernames).

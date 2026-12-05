@@ -1553,5 +1553,8 @@ func mergeSavedEpisode(existing, updated files.EpisodeStruct) files.EpisodeStruc
 	merged := updated
 	merged.LibraryPaths = nil
 	merged.ManuallyManaged = updated.ManuallyManaged || existing.ManuallyManaged
+	// Releasable only if no side holds a lock the user set (decisions/139).
+	lockedByUser := (existing.ManuallyManaged && !existing.ManualUntilListed) || (updated.ManuallyManaged && !updated.ManualUntilListed)
+	merged.ManualUntilListed = merged.ManuallyManaged && !lockedByUser
 	return merged
 }

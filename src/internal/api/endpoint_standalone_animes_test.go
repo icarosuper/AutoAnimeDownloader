@@ -263,7 +263,8 @@ func TestStandaloneRemove_KeepEpisodesMarksThemManuallyManaged(t *testing.T) {
 		standaloneAnimes: []int{21},
 		episodes: []files.EpisodeStruct{
 			{EpisodeNumber: 1, AnimeID: 21, EpisodeHash: "h1"},
-			{EpisodeNumber: 2, AnimeID: 21, EpisodeHash: "h2"},
+			// A picker record: the user's stop-tracking turns it into a lock of their own (decisions/139).
+			{EpisodeNumber: 2, AnimeID: 21, EpisodeHash: "h2", ManuallyManaged: true, ManualUntilListed: true},
 			{EpisodeNumber: 3, AnimeID: 99, EpisodeHash: "h3"},
 		},
 	}
@@ -283,8 +284,8 @@ func TestStandaloneRemove_KeepEpisodesMarksThemManuallyManaged(t *testing.T) {
 		t.Fatalf("without delete_episodes nothing may be deleted, got %d episodes", len(fm.episodes))
 	}
 	for _, ep := range fm.episodes {
-		if ep.AnimeID == 21 && !ep.ManuallyManaged {
-			t.Fatalf("standalone episode %d must become ManuallyManaged", ep.EpisodeNumber)
+		if ep.AnimeID == 21 && (!ep.ManuallyManaged || ep.ManualUntilListed) {
+			t.Fatalf("standalone episode %d must become ManuallyManaged by the user, not releasable", ep.EpisodeNumber)
 		}
 		if ep.AnimeID == 99 && ep.ManuallyManaged {
 			t.Fatal("an episode of another anime must not be touched")
