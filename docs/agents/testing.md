@@ -315,7 +315,7 @@ data does not cover: [commands.md](commands.md#running-the-daemon).
 
 | Mock | Default Port | Env Control |
 |------|-------------|-------------|
-| `anilist/mock_server.go` | 8080 | `SCENARIO=empty` → empty media list |
+| `anilist/mock_server.go` | 8080 | `SCENARIO=empty` → empty media list; `SCENARIO=down` → 503, so the daemon reads its `anilist_cache` (replays, [commands.md](commands.md#replaying-a-real-installation)) |
 | `nyaa/mock_server.go` | 8081 | `SCENARIO=empty` → no results |
 
 There is no qBittorrent mock server anymore — `src/tests/mocks/` contains the Anilist and Nyaa mocks only (the torrent client is embedded). `docker-compose.test.yml` wires daemon env vars `ANILIST_API_URL` and `NYAA_URL` to point at these mocks.

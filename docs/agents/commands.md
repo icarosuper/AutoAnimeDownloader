@@ -89,6 +89,27 @@ Variables: `SANDBOX_PORT` (8092), `SANDBOX_ANILIST_PORT` (18080), `SANDBOX_NYAA_
 `SANDBOX_SKIP_FRONTEND=1` to reuse the last frontend build. Point the CLI at it with
 `AAD_API_ENDPOINT=http://localhost:8092`.
 
+### Replaying a real installation
+
+To reproduce what happened on a real installation (a homelab incident, say) without touching it,
+`scripts/data-snapshot.py` copies its **shape**: `capture` runs read-only on that machine over ssh
+and prints the state files, `anilist_cache`, the library tree (sizes, mtimes, which files are
+hardlinks of each other) and the torrent list; `rebuild` recreates it here as sparse files — the
+right sizes and hardlinks, almost no disk — with every library path rewritten to the sandbox's.
+Then:
+
+```bash
+SANDBOX_SEED=<seed dir> SANDBOX_ANILIST_SCENARIO=down make sandbox
+```
+
+`SANDBOX_ANILIST_SCENARIO=down` makes the AniList mock fail, so the pass runs on the captured
+`anilist_cache` — the real lists — instead of the mock's single anime, which would otherwise read as
+"every other anime left the lists" and delete them. `SANDBOX_DAEMON_BIN=<file>` runs a given binary
+(an older release built from a `git worktree` of its tag) instead of building the tree. What the
+replay can't carry: `session.db` (it would announce the real torrents to their trackers from this
+machine), so a torrent seeding with no record is not replayed, and the webhooks (tokens). The
+snapshot holds anime names and paths: keep it in `.sandbox/` or a scratch dir, never in git.
+
 ## Debugging a specific anime
 
 `--debug-anime <anilistId>` on the daemon binary runs a one-shot pass that fetches the anime from AniList, runs the real search/match pipeline against Nyaa, and logs everything (raw Nyaa rows, matched torrents, per-episode results). No download happens, and no running daemon is needed (the torrent client is embedded — there is nothing external to start). `<anilistId>` is the AniList **media** ID (same ID used in `/api/v1/animes/{id}/episodes` and in `anilist.co/anime/{id}`).

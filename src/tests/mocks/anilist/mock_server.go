@@ -80,6 +80,12 @@ func handleGraphQL(w http.ResponseWriter, r *http.Request) {
 
 	// Generate mock response based on scenario
 	scenario := os.Getenv("SCENARIO")
+	// down: AniList is unreachable, so the daemon falls back to its anilist_cache snapshot. With a
+	// seed from scripts/data-snapshot.py that replays the captured installation's real lists.
+	if scenario == "down" {
+		http.Error(w, "mock AniList is down", http.StatusServiceUnavailable)
+		return
+	}
 	if scenario == "empty" {
 		response := AniListResponse{
 			Data: struct {

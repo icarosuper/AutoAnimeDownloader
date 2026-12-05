@@ -11,6 +11,9 @@
 #   - AAD_DISABLE_DHT=1: the torrent client's DHT binds the fixed 7246/udp, so with it on a sandbox
 #     and the user's real daemon fought over the port and the second one lost its torrent session
 #   - a config.json is written before boot, so the first-boot onboarding is skipped
+#   - SANDBOX_SEED=<dir> replays a real installation's shape instead (scripts/data-snapshot.py), and
+#     SANDBOX_DAEMON_BIN=<file> runs that binary instead of building one (an older release, say),
+#     and SANDBOX_ANILIST_SCENARIO=down makes the mock fail so the pass reads the seed's anilist_cache
 #   - GitHub is a mock too (src/tests/mocks/github, latest = v99.0.0), and the daemon is built as
 #     SANDBOX_VERSION (default 0.0.1) instead of "dev", which never checks: the update badge shows
 #     up about two minutes after boot, when the first update check runs
@@ -44,7 +47,11 @@ if [[ "${SANDBOX_SKIP_FRONTEND:-}" != "1" ]]; then
 fi
 
 echo "==> Building daemon and mocks..."
-(cd "$ROOT" && go build -ldflags "-X AutoAnimeDownloader/src/internal/version.Version=$VERSION" -o "$SANDBOX/bin/daemon" ./src/cmd/daemon)
+if [[ -n "${SANDBOX_DAEMON_BIN:-}" ]]; then
+  cp "$SANDBOX_DAEMON_BIN" "$SANDBOX/bin/daemon"
+else
+  (cd "$ROOT" && go build -ldflags "-X AutoAnimeDownloader/src/internal/version.Version=$VERSION" -o "$SANDBOX/bin/daemon" ./src/cmd/daemon)
+fi
 (cd "$ROOT/src/tests/mocks/anilist" && go build -o "$SANDBOX/bin/mock-anilist" .)
 (cd "$ROOT/src/tests/mocks/nyaa" && go build -o "$SANDBOX/bin/mock-nyaa" .)
 (cd "$ROOT/src/tests/mocks/github" && go build -o "$SANDBOX/bin/mock-github" .)
@@ -58,6 +65,14 @@ cat > "$SANDBOX/home/.autoAnimeDownloader/config.json" <<EOF
 }
 EOF
 
+# A seed (scripts/data-snapshot.py rebuild) replaces the data dir and the library, config included.
+# cp -a keeps the hardlinks between the library and .torrents, and the files stay sparse.
+if [[ -n "${SANDBOX_SEED:-}" ]]; then
+  cp -a "$SANDBOX_SEED/home/." "$SANDBOX/home/"
+  cp -a "$SANDBOX_SEED/library/." "$SANDBOX/library/"
+  echo "==> Seeded from $SANDBOX_SEED"
+fi
+
 pids=()
 cleanup() {
   for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
@@ -67,7 +82,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 echo $$ > "$SANDBOX/sandbox.pid"
 
-PORT="$ANILIST_PORT" "$SANDBOX/bin/mock-anilist" >"$SANDBOX/mock-anilist.log" 2>&1 &
+SCENARIO="${SANDBOX_ANILIST_SCENARIO:-}" PORT="$ANILIST_PORT" "$SANDBOX/bin/mock-anilist" >"$SANDBOX/mock-anilist.log" 2>&1 &
 pids+=($!)
 PORT="$NYAA_PORT" "$SANDBOX/bin/mock-nyaa" >"$SANDBOX/mock-nyaa.log" 2>&1 &
 pids+=($!)
