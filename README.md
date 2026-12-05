@@ -36,7 +36,7 @@ Syncs with [Anilist](https://anilist.co) and [MyAnimeList](https://myanimelist.n
 - **Batch / season packs** — when the Nyaa search returns a pack that covers what's missing, it downloads the pack instead of episode by episode (capped by a configurable torrent size ceiling)
 - **Embedded BitTorrent client** — downloads and seeds internally (via [rain](https://github.com/cenkalti/rain)); no qBittorrent or other external client required
 - **Download queue** — concurrent-download limit with a queue, manual prioritization, pause/resume/announce/delete per torrent or in bulk
-- **Disk-space guard** — stops adding torrents below a configurable free-space percentage; free/total space shown on the dashboard
+- **Disk-space guard** — stops adding torrents when they would leave less than a configurable amount of free space (GiB); free/total space shown on the dashboard
 - **Smart torrent picking** — configurable ranking (fansub, resolution, source, codec, audio, health), ignore list, minimum seeders, size ceilings and adaptive Nyaa pagination
 - **Jellyfin-ready library** — completed episodes are hardlinked into your library folder (optionally with Jellyfin naming) while the original keeps seeding
 - **Webhook notifications** — fire templated webhooks on new episode / download completed / download failed, optionally batched into one message per time window
@@ -213,7 +213,7 @@ Key settings:
 | Download / Delete Statuses | Which list statuses (`CURRENT`, `COMPLETED`, …) and media statuses (`RELEASING`, `FINISHED`, …) are eligible for download or auto-deletion |
 | Max Episodes per Anime | Ceiling of kept episodes per anime, and the width of the pack-selection window |
 | Max Concurrent Downloads | How many torrents download at once; the rest wait in the queue |
-| Min Free Disk % | Below this, no new torrent is added |
+| Min Free Disk (GiB) | Free space the library volume keeps; a torrent that would go below it is not added |
 | Max Batch / Episode Torrent Size | Size ceilings (GiB) dropping oversized results from the search |
 | Min Seeders / Max Search Pages | Nyaa result floor and how deep the paginated search may go |
 | Rename files to a standard format | Name the library hardlink `Anime Name - E05.mkv`, batch packs included (useful for Plex/Jellyfin) |

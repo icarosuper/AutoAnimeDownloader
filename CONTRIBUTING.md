@@ -20,11 +20,26 @@ problem you hit, not the solution — it's easier to find the right fix when the
 
 ## Pull requests
 
+### Scope
+
+- **Open an issue first** for a new feature or a change in behavior, and wait for a yes before
+  writing code. A bug fix with clear repro steps can go straight to a PR.
+- **One PR, one concern.** If describing it takes an "and also", it is two PRs. A PR that bundles
+  unrelated changes will be closed, even when each part is good on its own — small PRs are what get
+  merged.
+- **Things you notice along the way** (bad code, stale docs, other ideas) go in the PR description
+  under "Noticed, not changed", or in an issue — not in the diff.
+- **Using a coding agent?** Point it at [CLAUDE.md](CLAUDE.md) (or `AGENTS.md`). Its
+  "Working for an outside contributor" section keeps the agent inside these rules.
+
+### Steps
+
 1. Fork the repo and create a branch off `master`: `git checkout -b feat/your-feature`
 2. Make your changes and run the tests before opening a PR:
    - `go test ./...`
    - `make test-frontend` if you touched the web UI
-3. Push and open a pull request against `master`
+   - `make sandbox` to try the change in the running app without touching your real install
+3. Push and open a pull request against `master`, filling in the template
 
 A new API endpoint, or a web UI action that calls the API, ships with its CLI command in the same
 PR — see the checklists in [Conventions](docs/agents/conventions.md).

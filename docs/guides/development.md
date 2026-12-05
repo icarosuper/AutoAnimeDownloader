@@ -28,6 +28,8 @@ AutoAnimeDownloader/
 │   │   ├── notifications/    # Webhook notifications
 │   │   ├── diagnostics/      # Bug-report bundle and crash files
 │   │   ├── datadir/          # Data-dir path (leaf package)
+│   │   ├── cli/              # Daemon process start/stop shared by the CLI
+│   │   ├── updates/          # GitHub check for a newer release
 │   │   ├── version/          # Build-time version via ldflags
 │   │   ├── tray/             # System tray icon
 │   │   └── frontend/         # Svelte frontend (embedded into the daemon binary)
@@ -56,18 +58,17 @@ cd src/internal/frontend && bun install && cd ../../..
 ## Dev Workflow
 
 ```bash
-make dev
+make sandbox
 ```
 
-Runs the frontend dev server (Vite, hot reload) and the Go daemon together, proxying API calls. See `scripts/dev.sh` for the exact wiring.
+Builds and runs a throwaway daemon on port 8092 with a scratch data dir (wiped on every start) and
+mock AniList/Nyaa, so it never touches your real installation. Open http://localhost:8092. See
+`scripts/sandbox.sh` and [Testing](../agents/testing.md#seeing-the-real-app) for the options.
 
-To run the daemon alone with verbose console logs:
-
-```bash
-ENVIRONMENT=dev go run ./src/cmd/daemon
-```
-
-Logs are written to `~/.autoAnimeDownloader/daemon.log` (Linux/macOS) or `%APPDATA%\.autoAnimeDownloader\daemon.log` (Windows); in dev mode they also print to console.
+`make dev` and `ENVIRONMENT=dev go run ./src/cmd/daemon` run against your **real** data dir
+(`~/.autoAnimeDownloader`, or `%APPDATA%\.autoAnimeDownloader` on Windows) and the real
+AniList/Nyaa — only use them when that's what you want. `make dev` builds the frontend and both
+binaries into `build/` and starts the daemon through the CLI; there is no hot reload.
 
 ## Testing
 

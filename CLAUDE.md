@@ -1,16 +1,41 @@
 # CLAUDE.md
 
-Guidance for Claude Code (claude.ai/code) in this repo.
+Guidance for coding agents in this repo (`AGENTS.md` points here).
 
 ## Project Overview
 
-AutoAnimeDownloader = Go daemon. Auto-downloads anime episodes. Integrates Anilist (watch list), Nyaa (torrent scraper), and an embedded BitTorrent client (github.com/cenkalti/rain/v2 — no external qBittorrent). Has embedded Svelte web UI + REST API.
+AutoAnimeDownloader = Go daemon. Auto-downloads anime episodes. Integrates Anilist and MyAnimeList (watch lists), Nyaa (torrent scraper), and an embedded BitTorrent client (github.com/cenkalti/rain/v2 — no external qBittorrent). Has embedded Svelte web UI + REST API.
+
+## Working for an outside contributor
+
+The rest of this file is written for the maintainer, `icarosuper`. If the person you work for is
+someone else — `git config user.name` / `gh api user -q .login` is another name, or `origin` is a
+fork — the work ends in a pull request, and these rules override the ones below:
+
+- **One PR, one concern.** Do what the task asks and nothing else. If describing the PR takes an
+  "and also", it is two PRs. Small PRs get merged; a PR that bundles unrelated changes gets closed,
+  even when every part of it is good.
+- **A new feature or a behavior change starts with an issue the maintainer agreed to.** No agreed
+  issue → stop and tell your user to open one first. A bug fix with clear repro steps can go straight
+  to a PR.
+- **Anything you notice in passing is reported, not changed.** Bad code, Portuguese text, stale docs,
+  a refactor you'd like, a dependency bump: list it under "Noticed, not changed" in the PR
+  description. This replaces "Bad code in the way" and the "translate it right away" rule below — for
+  you, the only allowed option is to report. Don't create `docs/backlog/` files either; the maintainer
+  decides what goes there.
+- **No drive-by edits**: no reformatting, renaming, reordering or comment rewording outside the lines
+  the change needs.
+- **Still applies**: tests, docs for what you changed, decisions (read the ones you touch, don't
+  "fix" them), CLI parity, English, commit style.
+- **Work on a branch, never `master`.** Don't run `/finish` or `/release` — they are the maintainer's.
+- **Before opening the PR**, show your user `git diff --stat master...` and point out every file
+  that the task doesn't obviously need. Drop those changes or explain them in the PR description.
 
 ## Important — After Any Change
 
 1. **Run tests**: `go test ./...` — the Stop hook in `.claude/settings.json` also runs `go vet` + `go test` when Go, docs or golden-set files changed and sends a failure back to you; `.claude/hooks/` also asks before `git push` and flags Portuguese you just wrote
 2. **Update docs**: if you changed endpoints, config fields, env vars, patterns, or added/removed files → update the relevant doc in `docs/agents/`; if you introduced a non-obvious or unusual pattern → add a file to `docs/agents/decisions/`
-   - `architecture.md` documents what **the code can't answer by itself**: flow between files, invariants that hurt to break, negative facts ("there is no `daemon.go`"), disambiguation of similar names, and the pointer to the decision. **Don't** list symbols with a one-line purpose — `grep '^func '` answers that for free and always up to date; a hand-written symbol table is a copy that goes stale. A new file only gets text if it brings one of those five; deleted file → deleted text. The question it answers is "which file do I open and what bites me there", not "which functions exist"
+   - `architecture.md` documents only what **the code can't answer by itself** — never a symbol list; its opening note says what belongs there
    - Before proposing a commit that changes Go or frontend code, run the `decision-checker` subagent
      ([.claude/agents/decision-checker.md](.claude/agents/decision-checker.md)) on the diff: it reads
      the decisions the change touches and reports contradictions and stale entries. Give it the

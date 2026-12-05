@@ -3,7 +3,8 @@
 > **How to use this file.** It answers *"which file do I open and what bites me there"* — flow
 > between files, invariants that hurt to break, negative facts, ambiguous names and the pointer to
 > the decision. It does **not** list symbols with a one-line purpose: for "which functions exist in
-> this package", `grep '^func ' <file>.go` answers for free and always up to date. Read the
+> this package", `grep '^func ' <file>.go` answers for free and always up to date. A new file only
+> gets text if it brings one of those five; a deleted file takes its text with it. Read the
 > component map and the flow, then jump straight to the section of the package you'll touch.
 
 ## Components
