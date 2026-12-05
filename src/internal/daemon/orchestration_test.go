@@ -834,7 +834,7 @@ func TestClearLibraryPathsAfterRootSwap(t *testing.T) {
 			},
 		}
 
-		if cleared := clearLibraryPathsAfterRootSwap(fm, t.TempDir()); cleared != 1 {
+		if cleared, _ := clearLibraryPathsAfterRootSwap(fm, t.TempDir()); cleared != 1 {
 			t.Errorf("cleared = %d, want 1: library_missing tells the user how many will be redownloaded", cleared)
 		}
 
@@ -852,12 +852,31 @@ func TestClearLibraryPathsAfterRootSwap(t *testing.T) {
 		}
 	})
 
+	// Real case (2026-10-25): the config came back pointing at another folder, every record was
+	// cleared with its file still on the old drive, and the files were orphaned.
+	t.Run("a record whose file is still on disk is kept", func(t *testing.T) {
+		onDisk := filepath.Join(t.TempDir(), "E01.mkv")
+		if err := os.WriteFile(onDisk, []byte("video"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		fm := &orchestrationFM{saved: []files.EpisodeStruct{
+			{EpisodeNumber: 1, EpisodeHash: "9999999999999999999999999999999999999999", LibraryPaths: []string{onDisk}, TorrentReleased: true},
+		}}
+
+		if cleared, kept := clearLibraryPathsAfterRootSwap(fm, t.TempDir()); cleared != 0 || kept != 1 {
+			t.Errorf("cleared, kept = %d, %d, want 0, 1", cleared, kept)
+		}
+		if len(fm.upserted) != 0 || len(fm.saved[0].LibraryPaths) != 1 || !fm.saved[0].TorrentReleased {
+			t.Errorf("the record must be untouched: %+v", fm.saved[0])
+		}
+	})
+
 	t.Run("records with nothing organized are left alone", func(t *testing.T) {
 		fm := &orchestrationFM{
 			saved: []files.EpisodeStruct{{EpisodeNumber: 1, EpisodeHash: "8888888888888888888888888888888888888888"}},
 		}
 
-		if cleared := clearLibraryPathsAfterRootSwap(fm, t.TempDir()); cleared != 0 {
+		if cleared, _ := clearLibraryPathsAfterRootSwap(fm, t.TempDir()); cleared != 0 {
 			t.Errorf("cleared = %d, want 0", cleared)
 		}
 
@@ -865,6 +884,42 @@ func TestClearLibraryPathsAfterRootSwap(t *testing.T) {
 			t.Errorf("nothing to clear must mean no write to the episodes file, got %v", fm.upserted)
 		}
 	})
+}
+
+// A record the root swap kept shares a pack with one that was never organized: organizing the pack
+// must not drop the kept path, or that file is tracked by nobody.
+func TestOrganizeTorrent_KeepsThePathsARootSwapKept(t *testing.T) {
+	dataDir, completed := t.TempDir(), t.TempDir()
+	for _, name := range []string{"[Sub] My Anime - 01.mkv", "[Sub] My Anime - 02.mkv"} {
+		if err := os.WriteFile(filepath.Join(dataDir, name), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := filepath.Join(t.TempDir(), "My Anime - E01.mkv")
+	if err := os.WriteFile(old, []byte("video"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	const hash = "abcdefabcdefabcdefabcdefabcdefabcdefabcd"
+	backend := torrents.NewFakeBackend()
+	backend.AddCompleted(hash, dataDir)
+	fm := &orchestrationFM{
+		saved: []files.EpisodeStruct{
+			{AnimeID: 1, EpisodeHash: hash, AnimeName: "My Anime", EpisodeNumber: 1, IsBatch: true, LibraryPaths: []string{old}},
+			{AnimeID: 1, EpisodeHash: hash, AnimeName: "My Anime", EpisodeNumber: 2, IsBatch: true},
+		},
+		configs: &files.Config{CompletedAnimePath: completed, RenameFilesForJellyfin: true},
+	}
+
+	if !organizeTorrent(hash, backend, files.NewLibrarian(files.NewOSFileSystem()), fm, fm.configs) {
+		t.Fatal("organizeTorrent should succeed")
+	}
+
+	if got := fm.saved[0].LibraryPaths; len(got) != 3 || got[0] != old {
+		t.Errorf("kept record's LibraryPaths = %v, want the old path plus the two new links", got)
+	}
+	if got := fm.saved[1].LibraryPaths; len(got) != 2 {
+		t.Errorf("new record's LibraryPaths = %v, want the two new links", got)
+	}
 }
 
 // The record's AnimeTotalEpisodes reaches the Librarian: without it, a season-2 pack with

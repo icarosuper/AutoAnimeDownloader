@@ -30,7 +30,7 @@ downloaded again on the next pass. The flag is written BEFORE the removal: a cra
 a flagged record whose torrent is still there, which the next reconciliation removes. The other order
 would leave an unflagged record with no torrent, which would be downloaded again. It stays set if the
 setting is turned off later, since the file is still in the library. It is cleared only by a root swap,
-because then the library it lived in is gone.
+and only when the record has no library file left on disk ([#34](034-a-download-folder-swap-is-detected-by-a-dual.md)).
 
 **A multi-season pack goes right away**, unclaimed holds included ([#117](117-off-list-bypasses-the-unclaimed-pack-guard.md)):
 whoever turns seeding off doesn't want data parked on disk. If S2 enters watching later it downloads

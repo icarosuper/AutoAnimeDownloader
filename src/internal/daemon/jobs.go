@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"sync"
 	"time"
 )
@@ -409,7 +410,7 @@ func organizeTorrent(hash string, backend torrents.TorrentBackend, librarian fil
 		}
 		createdCount += len(created)
 		for _, i := range idxs {
-			matched[i].LibraryPaths = created
+			matched[i].LibraryPaths = withNewPaths(matched[i].LibraryPaths, created)
 		}
 	}
 
@@ -438,6 +439,18 @@ func organizeTorrent(hash string, backend torrents.TorrentBackend, librarian fil
 		return releaseTorrent(hash, backend, fm, matched)
 	}
 	return true
+}
+
+// withNewPaths adds created to the paths a record already has. Replacing them would orphan the files
+// of a record a root swap kept in the previous library folder (decisions/034).
+func withNewPaths(existing, created []string) []string {
+	paths := slices.Clone(existing)
+	for _, p := range created {
+		if !slices.Contains(paths, p) {
+			paths = append(paths, p)
+		}
+	}
+	return paths
 }
 
 // releaseTorrent is disable_seeding's library half: once every record of the hash is organized,

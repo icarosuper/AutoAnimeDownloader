@@ -20,6 +20,6 @@ before upgrading became a manual step, documented in the README.
 
 The three things the migration guaranteed and now nobody does: the rename preserves the inode (seed
 and hardlinks survive), the root marker (`torrents.RootMarkerName`) travels with the data —
-without that the next `Ensure` sees a folder swap and zeros `LibraryPaths` (see #34) — and the
+without that the next `Ensure` sees a folder swap and zeros the `LibraryPaths` with no file left on disk (see #34) — and the
 operation was idempotent with a retry every pass. Anyone reintroducing the migration needs all
 three, not just the rename.

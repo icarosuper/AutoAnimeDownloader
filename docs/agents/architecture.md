@@ -289,8 +289,8 @@ with no unchoking and an empty allowed-fast set (`rainConfig`). Call it BEFORE `
 marks the records `TorrentReleased` and then removes the torrent with its download copy. From then
 on the episode exists only as the library hardlink, and every reader of "is the torrent in the
 session" has to read `TorrentReleased` first: `selectEpisodes` (or the pass downloads it again),
-`removeEpisodesAndLinks` (nothing to remove), `clearLibraryPathsAfterRootSwap` (the library is
-gone, the flag goes too). `findCoveringPack` deliberately does NOT: a released pack is not on
+`removeEpisodesAndLinks` (nothing to remove), `clearLibraryPathsAfterRootSwap` (the
+library file is gone, the flag goes too). `findCoveringPack` deliberately does NOT: a released pack is not on
 disk to be adopted. The pass takes the session snapshot BEFORE loading `episodes.json`: release writes the
 flag and then removes, so that order is what keeps a just-released episode from reading as lost.
 

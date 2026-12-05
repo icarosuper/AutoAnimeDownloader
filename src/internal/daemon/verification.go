@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -119,10 +120,10 @@ func AnimeVerification(ctx context.Context, fileManager FileManagerInterface, st
 	// Latched by Ensure, here or in an earlier manual-download call: the folder the session
 	// was bound to is gone, so the records pointing into it must go too.
 	if backend.ConsumeRootSwap() {
-		cleared := clearLibraryPathsAfterRootSwap(fileManager, configs.CompletedAnimePath)
+		cleared, kept := clearLibraryPathsAfterRootSwap(fileManager, configs.CompletedAnimePath)
 		// Even with 0 cleared: an empty library that vanished is still a folder that vanished, and an
 		// unmounted drive is worth knowing about before the redownloads fill the disk underneath it.
-		notifications.Notify(configs, notifications.LibraryMissing, libraryMissingItem(configs.CompletedAnimePath, cleared))
+		notifications.Notify(configs, notifications.LibraryMissing, libraryMissingItem(configs.CompletedAnimePath, cleared, kept))
 	}
 
 	// downloadedTorrents is an in-memory snapshot of the embedded client (cheap, no I/O).
@@ -380,17 +381,25 @@ outer:
 // edge-triggered — Ensure reports the swap once, then rewrites the marker, so this runs a
 // single time per swap and can never become the resurrection loop #29 guards against.
 //
-// Returns how many records it cleared — the episodes that will be downloaded again.
-func clearLibraryPathsAfterRootSwap(fileManager FileManagerInterface, completedPath string) int {
+// A record with a library file still on disk is kept: the configured path changed, or only the
+// download folder inside the library is gone. Clearing it would orphan the file (decisions/034).
+//
+// Returns how many records it cleared — the episodes that will be downloaded again — and how many
+// it kept.
+func clearLibraryPathsAfterRootSwap(fileManager FileManagerInterface, completedPath string) (cleared, kept int) {
 	saved, err := fileManager.LoadSavedEpisodes()
 	if err != nil {
 		logger.Logger.Warn().Err(err).Msg("Root swap: failed to load saved episodes; library records left untouched")
-		return 0
+		return 0, 0
 	}
 
 	var stale []files.EpisodeStruct
 	for _, ep := range saved {
 		if len(ep.LibraryPaths) == 0 && !ep.TorrentReleased {
+			continue
+		}
+		if anyLibraryFileOnDisk(ep.LibraryPaths) {
+			kept++
 			continue
 		}
 		ep.LibraryPaths = nil
@@ -399,23 +408,45 @@ func clearLibraryPathsAfterRootSwap(fileManager FileManagerInterface, completedP
 		ep.TorrentReleased = false
 		stale = append(stale, ep)
 	}
+	if kept > 0 {
+		logger.Logger.Warn().
+			Int("episodes", kept).
+			Str("completed_anime_path", completedPath).
+			Msg("Root swap: these episodes still have their library files on disk; kept their records")
+	}
 	if len(stale) == 0 {
-		return 0
+		return 0, kept
 	}
 
 	if err := fileManager.UpsertEpisodes(stale); err != nil {
 		logger.Logger.Warn().Err(err).Msg("Root swap: failed to clear the stale library paths")
-		return 0
+		return 0, kept
 	}
 	logger.Logger.Warn().
 		Int("episodes", len(stale)).
 		Str("completed_anime_path", completedPath).
 		Msg("Root swap: the library folder is gone, cleared the stale library links; episodes will be redownloaded and reorganized at the configured path")
-	return len(stale)
+	return len(stale), kept
 }
 
-func libraryMissingItem(completedPath string, cleared int) notifications.Episode {
-	return notifications.Episode{Text: fmt.Sprintf("%s is gone or was replaced. %s will be downloaded again.", completedPath, plural(cleared, "episode"))}
+// anyLibraryFileOnDisk treats only "does not exist" as gone: a permission or I/O error is not proof
+// that the file left, and a record dropped on it orphans the file.
+func anyLibraryFileOnDisk(paths []string) bool {
+	for _, p := range paths {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			return true
+		}
+	}
+	return false
+}
+
+func libraryMissingItem(completedPath string, cleared, kept int) notifications.Episode {
+	text := fmt.Sprintf("%s is gone or was replaced. %s will be downloaded again.", completedPath, plural(cleared, "episode"))
+	if kept > 0 {
+		text = fmt.Sprintf("The download folder of %s is gone or was replaced. %s still in the library, %s will be downloaded again.",
+			completedPath, plural(kept, "episode"), plural(cleared, "episode"))
+	}
+	return notifications.Episode{Text: text}
 }
 
 // reconcileLibrary enqueues JobOrganize for completed torrents whose saved episodes have
