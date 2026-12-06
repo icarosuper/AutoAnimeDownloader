@@ -1,9 +1,9 @@
 # 131. A split AniList entry is searched by its shared base title, with the prequel's episodes added, when every other search came back empty
 
 **Location:** `internal/daemon/search.go` — `searchNyaaForSingleEpisode` (the last fallback),
-`splitEntryContinuation` and `suffixOrdinal`, over `nyaa.CutTitleSuffix` (the same cut the
+`splitEntryContinuation`, `sameBasePrequel`, `fetchPrequelRelations` and `suffixOrdinal`, over `nyaa.CutTitleSuffix` (the same cut the
 romaji-base + English-subtitle variant uses); pinned by `TestSearchSingleEpisode_SplitEntry*`,
-`TestSplitEntryContinuation_OrdinalRule` and `TestSuffixOrdinal` in
+`TestSplitEntryContinuation_*` and `TestSuffixOrdinal` in
 `internal/daemon/search_split_test.go`.
 
 **What it looks like:** a third search that drops the entry's own suffix, ignores season and part,
@@ -65,5 +65,28 @@ every episode pending still downloads one by one through this fallback.
 - Dropping the ordinal check "because the base already matches": arc suffixes share the base too,
   and the empty-right-after-airing search makes the fallback run on them every cycle.
 - Accepting a prequel whose ordinal is above 1 with its own count: that offset points at the
-  prequel's episodes. Summing the chain needs the prequel's relations, which the list query
-  doesn't fetch.
+  prequel's episodes. The chain has to be summed (amendment below).
+- Asking the list query for one more level of relations to sum the chain: every anime of every list
+  pays it on every pass, for a title shape this rare.
+- Swapping the walk for `anilist.GetSeriesIndex` to follow
+  [#77](077-the-per-series-absolute-axis-is-a-bfs-two.md)'s two-generations-per-request rule: its
+  query returns no titles, so the same-base check can't run, and it follows TV prequels only. One
+  ancestor per request is acceptable here and not in #77 because this is the last fallback, the
+  fetch is cached per id, it only starts when the prequel's ordinal is 2 or more, and it stops after
+  `maxSplitChain` hops (Steel Ball Run needs one fetch).
+
+**Amendment (2026-12-05):** the rule is now "the chain reaches the ordinal-1 entry", not "the
+prequel is ordinal 1". Steel Ball Run - 4th-6th STAGE (220622, airing around 2027-06-25) has
+`2nd & 3rd STAGE` (11 eps) as its prequel, and Erai ended that one at `Steel Ball Run - 12`, so
+episode 1 is `- 13`. When the same-base prequel's ordinal is 2 or more, `fetchPrequelRelations`
+reads that prequel by id (`GetMediaByID`, cached per id; the relation nodes now carry `id`) and the
+walk goes on through same-base prequels with a lower ordinal, summing, until the ordinal-1 one:
+11 + 1 = 12. Stone Ocean Part 2, the 1st STAGE's prequel, has another base and is never reached. A
+chain that does not get there (fetch failed, no lower-ordinal same-base prequel, a node without an
+id, more than `maxSplitChain` hops) still gives no offset, for the reason in the paragraph above.
+Pinned by `TestSplitEntryContinuation_WalksTheChainToTheFirstStage`,
+`TestSearchSingleEpisode_SplitEntryAfterALaterStage` and
+`TestSplitEntryContinuation_ChainThatStopsShortGivesNoOffset`. The pack path is still left out, so
+a fully pending 4th-6th STAGE downloads one by one. The paragraph above that says the entries before
+the prequel "can't be summed" describes the list query alone; the fetch is what sums them.
+

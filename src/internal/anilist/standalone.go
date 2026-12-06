@@ -151,6 +151,7 @@ const mediaByIDFields = `
 	relations {
 		edges {
 			node {
+				id
 				title {
 					english
 					romaji

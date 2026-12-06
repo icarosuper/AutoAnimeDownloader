@@ -435,6 +435,9 @@ type Title struct {
 }
 
 type MediaRelationNode struct {
+	// Id lets a split entry whose prequel is not the first stage fetch that prequel and walk on to
+	// the first one (daemon.splitEntryContinuation, decisions/131).
+	Id       int      `json:"id"`
 	Title    Title    `json:"title"`
 	Synonyms []string `json:"synonyms"`
 	Episodes *int     `json:"episodes"`
@@ -686,6 +689,7 @@ func GetAllCurrentAnime(userName string, statuses []string) (*AniListResponse, e
 						relations {
 							edges {
 								node {
+									id
 									title {
 										english
 										romaji

@@ -5,6 +5,7 @@ import (
 	"AutoAnimeDownloader/src/internal/files"
 	"AutoAnimeDownloader/src/internal/logger"
 	"AutoAnimeDownloader/src/internal/nyaa"
+	"errors"
 	"regexp"
 	"slices"
 	"strconv"
@@ -265,16 +266,19 @@ func searchNyaaForSingleEpisode(ep anilist.AiringNode, titles anilist.Title, syn
 
 // splitEntryContinuation finds the PREQUEL whose romaji title is this entry's with another " - "
 // suffix ("<Base> - 1st STAGE" vs "<Base> - 2nd & 3rd STAGE"), and returns the shared base and the
-// prequel's episode count. An ONA prequel counts whatever the entry's own format (ComputeEpisodeOffset
-// counts one only under an ONA entry) — the shared base, not the format, is the evidence that both
-// entries are one show — but a movie never does: it is not an episode of the count.
+// episodes of every same-base entry before this one. An ONA prequel counts whatever the entry's own
+// format (ComputeEpisodeOffset counts one only under an ONA entry) — the shared base, not the format,
+// is the evidence that both entries are one show — but a movie never does: it is not an episode of
+// the count.
 //
-// Both suffixes must carry an ordinal, the prequel's must be 1 and the entry's later
-// (decisions/131). A suffix without one ("Arc A-hen" / "Arc B-hen") names an arc that groups
-// may number per entry, and shifting it would grab another season's episode. A prequel that is
-// not the first ("2nd STAGE" before "3rd STAGE") holds only its own episodes, and the entries
-// before it are out of reach (the relation nodes carry no relations of their own), so the offset
-// would land on an episode of that prequel.
+// Both suffixes must carry an ordinal, the entry's later than the prequel's, and the chain must
+// reach the ordinal-1 entry (decisions/131). A suffix without one ("Arc A-hen" / "Arc B-hen") names
+// an arc that groups may number per entry, and shifting it would grab another season's episode.
+// When the prequel is not the first ("2nd & 3rd STAGE" before "4th-6th STAGE"), the relation nodes
+// carry no relations of their own, so the prequel is fetched by id and the walk goes on through
+// same-base prequels, summing, until the ordinal-1 one. Steel Ball Run 4th-6th STAGE (220622) gets
+// 11 + 1 = 12, where Erai's count stopped. A chain that does not get there gives no offset: only the
+// direct prequel's episodes would land on that prequel's own finale.
 func splitEntryContinuation(titles anilist.Title, relations anilist.MediaRelations) (string, int, bool) {
 	if titles.Romaji == nil {
 		return "", 0, false
@@ -283,9 +287,38 @@ func splitEntryContinuation(titles anilist.Title, relations anilist.MediaRelatio
 	if !ok {
 		return "", 0, false
 	}
-	if n, ok := suffixOrdinal(suffix); !ok || n < 2 {
+	ordinal, ok := suffixOrdinal(suffix)
+	if !ok || ordinal < 2 {
 		return "", 0, false
 	}
+	offset := 0
+	for range maxSplitChain {
+		node, n, ok := sameBasePrequel(relations, base, ordinal)
+		if !ok {
+			return "", 0, false
+		}
+		offset += *node.Episodes
+		if n == 1 {
+			return base, offset, true
+		}
+		if node.Id == 0 {
+			return "", 0, false
+		}
+		relations, ok = fetchPrequelRelations(node.Id)
+		if !ok {
+			return "", 0, false
+		}
+		ordinal = n
+	}
+	return "", 0, false
+}
+
+// maxSplitChain bounds the walk: one hop per entry before this one. Steel Ball Run needs two.
+const maxSplitChain = 4
+
+// sameBasePrequel is the episode-counting PREQUEL with the same base title and an ordinal below
+// the entry's, plus that ordinal.
+func sameBasePrequel(relations anilist.MediaRelations, base string, below int) (anilist.MediaRelationNode, int, bool) {
 	for _, edge := range relations.Edges {
 		node := edge.Node
 		if edge.RelationType != "PREQUEL" || node.Episodes == nil || *node.Episodes <= 0 || node.Title.Romaji == nil ||
@@ -293,14 +326,28 @@ func splitEntryContinuation(titles anilist.Title, relations anilist.MediaRelatio
 			continue
 		}
 		prequelBase, prequelSuffix, ok := nyaa.CutTitleSuffix(*node.Title.Romaji)
-		if !ok || !strings.EqualFold(prequelBase, base) || strings.EqualFold(prequelSuffix, suffix) {
+		if !ok || !strings.EqualFold(prequelBase, base) {
 			continue
 		}
-		if n, ok := suffixOrdinal(prequelSuffix); ok && n == 1 {
-			return base, *node.Episodes, true
+		if n, ok := suffixOrdinal(prequelSuffix); ok && n < below {
+			return node, n, true
 		}
 	}
-	return "", 0, false
+	return anilist.MediaRelationNode{}, 0, false
+}
+
+// fetchPrequelRelations reads a prequel's own relations. A var so the tests feed the chain without
+// AniList. GetMediaByID caches per id; Critical because it runs inside the pass's search.
+var fetchPrequelRelations = func(id int) (anilist.MediaRelations, bool) {
+	ml, err := anilist.GetMediaByID(id, anilist.PriorityCritical)
+	if err != nil && !errors.Is(err, anilist.ErrFromCache) {
+		logger.Logger.Warn().Err(err).Int("media_id", id).Msg("Could not fetch a split entry's prequel; no offset this time")
+		return anilist.MediaRelations{}, false
+	}
+	if ml == nil {
+		return anilist.MediaRelations{}, false
+	}
+	return ml.Media.Relations, true
 }
 
 // reSuffixOrdinal reads the first ordinal of a title suffix: "2nd & 3rd STAGE" → 2, "Part 1" → 1,

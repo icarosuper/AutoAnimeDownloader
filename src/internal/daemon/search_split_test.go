@@ -91,8 +91,10 @@ func splitEntry(romaji, prequelRomaji string, prequelEpisodes int) (anilist.Titl
 	}}
 }
 
-// A third split entry only sees its immediate prequel ("2nd STAGE", 12 eps), not the 1st STAGE
-// before it, so prequel-count shifting would search "Base 13" — episode 1 of the 2nd STAGE.
+// A third split entry only sees its immediate prequel ("2nd STAGE", 12 eps). When the chain can't be
+// walked to the 1st STAGE (here the node has no id to fetch), shifting by that prequel alone would
+// search "Base 13" — episode 1 of the 2nd STAGE — so there is no offset. The walk itself is
+// TestSplitEntryContinuation_WalksTheChainToTheFirstStage.
 func TestSearchSingleEpisode_SplitEntryRefusesAPrequelThatIsNotTheFirst(t *testing.T) {
 	defer mockNyaaListing(t, previewListingHTML(
 		previewListingRow(1, "[Erai-raws] Base Show - 13 [1080p]", "1.4 GiB", "300", "1"),
@@ -126,7 +128,7 @@ func TestSplitEntryContinuation_OrdinalRule(t *testing.T) {
 		{"Base - Second Season", "Base - First Season", true},
 		{"Base - Part 2", "Base - Part 1", true},
 		{"Base - Cour 2", "Base - Cour 1", true},
-		{"Base - 3rd STAGE", "Base - 2nd STAGE", false},  // prequel is not the first
+		{"Base - 3rd STAGE", "Base - 2nd STAGE", false},  // prequel is not the first, and has no id to walk on
 		{"Base - Arc B-hen", "Base - Arc A-hen", false},  // no ordinal at all
 		{"Base - Final Arc", "Base - 1st STAGE", false},  // entry has no ordinal
 		{"Base - 2nd STAGE", "Base - Prologue", false},   // prequel has no ordinal
@@ -151,6 +153,91 @@ func TestSuffixOrdinal(t *testing.T) {
 	for _, in := range []string{"Arc A-hen", "Arc 2-hen", "Final", "Ni no Shou", ""} {
 		if got, ok := suffixOrdinal(in); ok {
 			t.Errorf("suffixOrdinal(%q) = %d, want no ordinal", in, got)
+		}
+	}
+}
+
+// sbrNode is one Steel Ball Run entry as a relation node, with the id the chain walk fetches by.
+func sbrNode(id int, romaji string, episodes int) anilist.MediaRelationNode {
+	return anilist.MediaRelationNode{Id: id, Title: anilist.Title{Romaji: strPtr(romaji)}, Episodes: &episodes, Format: anilist.MediaFormatONA}
+}
+
+// mockPrequelRelations serves fetchPrequelRelations from a map and records the ids asked for.
+func mockPrequelRelations(t *testing.T, byID map[int]anilist.MediaRelations) *[]int {
+	t.Helper()
+	var asked []int
+	original := fetchPrequelRelations
+	fetchPrequelRelations = func(id int) (anilist.MediaRelations, bool) {
+		asked = append(asked, id)
+		rel, ok := byID[id]
+		return rel, ok
+	}
+	t.Cleanup(func() { fetchPrequelRelations = original })
+	return &asked
+}
+
+// The real chain of Steel Ball Run - 4th-6th STAGE (220622): its prequel is 2nd & 3rd STAGE (210482,
+// 11 eps), whose prequel is 1st STAGE (190327, 1 ep), whose prequel is Stone Ocean Part 2 (another
+// base, out of the count). Erai ended 2nd & 3rd STAGE at "Steel Ball Run - 12", so episode 1 is 13.
+func sbrFourthToSixth() (anilist.Title, anilist.MediaRelations, map[int]anilist.MediaRelations) {
+	titles := anilist.Title{
+		Romaji:  strPtr("JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE"),
+		English: strPtr("STEEL BALL RUN JoJo's Bizarre Adventure 4th - 6th STAGE"),
+	}
+	relations := anilist.MediaRelations{Edges: []anilist.MediaRelationEdge{
+		{RelationType: "PREQUEL", Node: sbrNode(210482, "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE", 11)},
+	}}
+	chain := map[int]anilist.MediaRelations{
+		210482: {Edges: []anilist.MediaRelationEdge{
+			{RelationType: "PREQUEL", Node: sbrNode(190327, "JoJo no Kimyou na Bouken: Steel Ball Run - 1st STAGE", 1)},
+			{RelationType: "SEQUEL", Node: sbrNode(220622, "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE", 12)},
+		}},
+		190327: {Edges: []anilist.MediaRelationEdge{
+			{RelationType: "PREQUEL", Node: sbrNode(146722, "JoJo no Kimyou na Bouken: Stone Ocean Part 2", 26)},
+			{RelationType: "SEQUEL", Node: sbrNode(210482, "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE", 11)},
+		}},
+	}
+	return titles, relations, chain
+}
+
+func TestSplitEntryContinuation_WalksTheChainToTheFirstStage(t *testing.T) {
+	titles, relations, chain := sbrFourthToSixth()
+	asked := mockPrequelRelations(t, chain)
+
+	base, offset, ok := splitEntryContinuation(titles, relations)
+	if !ok || base != "JoJo no Kimyou na Bouken: Steel Ball Run" || offset != 12 {
+		t.Fatalf("got (%q, %d, %v), want the base title and 11 + 1 = 12", base, offset, ok)
+	}
+	if len(*asked) != 1 || (*asked)[0] != 210482 {
+		t.Errorf("fetched %v, want only the 2nd & 3rd STAGE (the 1st STAGE ends the walk)", *asked)
+	}
+}
+
+func TestSearchSingleEpisode_SplitEntryAfterALaterStage(t *testing.T) {
+	defer mockNyaaListing(t, previewListingHTML(
+		previewListingRow(1, "[Erai-raws] JoJo no Kimyou na Bouken: Steel Ball Run - 12 [1080p NF WEB-DL AVC AAC][MultiSub][AAAAAAAA]", "1.4 GiB", "300", "1"),
+		previewListingRow(2, "[Erai-raws] JoJo no Kimyou na Bouken: Steel Ball Run - 13 [1080p NF WEB-DL AVC AAC][MultiSub][BBBBBBBB]", "1.4 GiB", "200", "1"),
+	), nil)()
+	titles, relations, chain := sbrFourthToSixth()
+	mockPrequelRelations(t, chain)
+
+	results := searchNyaaForSingleEpisode(anilist.AiringNode{Episode: 1}, titles, nil, relations, anilist.MediaFormatONA, 12)
+	if len(results) != 1 || !strings.Contains(results[0].Name, "Steel Ball Run - 13") {
+		t.Fatalf("episode 1 must resolve to the base title's episode 13, got %v", torrentNames(results))
+	}
+}
+
+// A chain that never reaches the ordinal-1 entry gives no offset: the direct prequel's episodes alone
+// would land on that prequel's own finale (decisions/131). Same when the prequel can't be fetched.
+func TestSplitEntryContinuation_ChainThatStopsShortGivesNoOffset(t *testing.T) {
+	titles, relations, chain := sbrFourthToSixth()
+	for name, served := range map[string]map[int]anilist.MediaRelations{
+		"fetch failed":         {},
+		"no first stage found": {210482: {Edges: chain[210482].Edges[1:]}},
+	} {
+		mockPrequelRelations(t, served)
+		if _, _, ok := splitEntryContinuation(titles, relations); ok {
+			t.Errorf("%s: want no offset", name)
 		}
 	}
 }
