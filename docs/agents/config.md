@@ -69,8 +69,8 @@ empty and re-downloads. Moving the folder is now a manual, pre-upgrade step. See
 
 **Changing `completed_anime_path` does not move anything either.** The session follows the new
 path on the next pass and downloads every torrent again there. When the old `.torrents` still holds
-torrent folders, `PUT /config` saves anyway and answers `old_download_folder: {path, bytes}`
-(`oldDownloadFolderLeft`, sized by `daemon.DownloadFolderBytes`); the Config page shows it as a
+torrent folders, `PUT /config` saves anyway and answers `old_download_folder: {path}`
+(`oldDownloadFolderLeft`, checked by `daemon.DownloadFolderHasData`, which stops at the first file); the Config page shows it as a
 warning toast and `config set` prints it on stderr. Moving the library first and then repointing
 the path keeps the data (decisions/034).
 

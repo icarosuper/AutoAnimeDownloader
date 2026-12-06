@@ -23,7 +23,6 @@
   import { toast } from "../lib/stores/toast.js";
   import * as m from "../lib/i18n/messages.js";
   import { locale } from "../lib/stores/locale.js";
-  import { formatBytes, type FormatLocale } from "../lib/domain/format.js";
   import { setUnsaved, snapshot } from "../lib/stores/unsavedChanges.js";
   import {
     ONBOARDING_STEP_IDS,
@@ -359,7 +358,7 @@
       if (old) {
         // Long: it asks the user to act before the next check.
         toast.warning(
-          m.config_old_download_folder({ path: old.path, size: formatBytes(old.bytes, ($locale ?? "en") as FormatLocale) }),
+          m.config_old_download_folder({ path: old.path }),
           20000,
         );
       } else {

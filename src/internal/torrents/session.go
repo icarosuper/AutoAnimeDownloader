@@ -159,13 +159,8 @@ func (s *Session) Files(hash string) ([]FileInfo, error) {
 // already wrote partial files at the wrong path: that folder exists, and only the old one is real.
 func (s *Session) Remove(hash string, keepData bool) error {
 	var missingDir string
-	if t := s.ses.GetTorrent(hash); t != nil && !keepData {
-		// Only with metadata: a magnet that never got it has no folder yet, and that is normal.
-		if _, err := t.Files(); err == nil {
-			if _, err := os.Stat(t.Dir()); os.IsNotExist(err) {
-				missingDir = t.Dir()
-			}
-		}
+	if !keepData {
+		missingDir = missingDataDir(s.ses.GetTorrent(hash))
 	}
 	if err := s.ses.RemoveTorrent(hash, keepData); err != nil {
 		return fmt.Errorf("failed to remove torrent %s: %w", hash, err)
@@ -175,6 +170,21 @@ func (s *Session) Remove(hash string, keepData bool) error {
 			Msg("Removed the torrent, but its data folder was not there: nothing was deleted on disk. If the download folder moved, the files are still at the old path")
 	}
 	return nil
+}
+
+// missingDataDir is t's folder when t has metadata and the folder is not on disk, "" otherwise. A
+// magnet that never got its metadata has no folder yet, and that is normal.
+func missingDataDir(t *torrent.Torrent) string {
+	if t == nil {
+		return ""
+	}
+	if _, err := os.Stat(t.Dir()); !os.IsNotExist(err) {
+		return ""
+	}
+	if _, err := t.Files(); err != nil {
+		return ""
+	}
+	return t.Dir()
 }
 
 func (s *Session) Pause(hash string) error {

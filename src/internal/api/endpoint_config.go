@@ -6,6 +6,7 @@ import (
 	"AutoAnimeDownloader/src/internal/logger"
 	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
 )
 
@@ -19,26 +20,28 @@ type ConfigUpdateResponse struct {
 }
 
 type OldDownloadFolder struct {
-	Path  string `json:"path"`
-	Bytes uint64 `json:"bytes"`
+	Path string `json:"path"`
 }
 
 // oldDownloadFolderLeft reports the previous download folder when the library moved and that folder
 // still holds data. Moving the folder first and then repointing the config is the way that keeps the
 // data (decisions/034); a non-nil answer means it was not done, and nothing else would tell the user.
-func oldDownloadFolderLeft(previous, config *files.Config) *OldDownloadFolder {
-	if previous == nil {
+func oldDownloadFolderLeft(oldPath string) *OldDownloadFolder {
+	if !daemon.DownloadFolderHasData(oldPath) {
 		return nil
 	}
-	oldPath := previous.DownloadPath()
-	if oldPath == "" || filepath.Clean(oldPath) == filepath.Clean(config.DownloadPath()) {
-		return nil
+	return &OldDownloadFolder{Path: oldPath}
+}
+
+// sameDir reports whether a and b name the same folder: the same cleaned path, or two spellings
+// (a symlink, a bind mount) of one existing folder.
+func sameDir(a, b string) bool {
+	if filepath.Clean(a) == filepath.Clean(b) {
+		return true
 	}
-	bytes := daemon.DownloadFolderBytes(oldPath)
-	if bytes == 0 {
-		return nil
-	}
-	return &OldDownloadFolder{Path: oldPath, Bytes: bytes}
+	ia, errA := os.Stat(a)
+	ib, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(ia, ib)
 }
 
 func handleConfig(server *Server) http.HandlerFunc {
@@ -163,6 +166,8 @@ func handleUpdateConfig(server *Server) http.HandlerFunc {
 			return
 		}
 
+		pathChanged := previous != nil && !sameDir(previous.DownloadPath(), config.DownloadPath())
+
 		// Apply the limit immediately: without this, lowering concurrent downloads would
 		// only take effect on the next check pass (10 min by default), which reads as
 		// the field not working.
@@ -170,12 +175,12 @@ func handleUpdateConfig(server *Server) http.HandlerFunc {
 			server.Torrents.SetMaxActiveDownloads(config.MaxConcurrentDownloads)
 			// Same for disable_seeding: the session only picks it up when it is rebuilt, and waiting
 			// for the next pass would keep uploading for up to check_interval after it was turned on.
-			// Only when it changed: Ensure here would also apply a download path change, which is
-			// the pass's job. An incomplete config has no session yet; the first pass builds it right.
-			// When the path changed too, the pass applies both: an Ensure here would move the session
-			// before the user read the old_download_folder warning (decisions/034).
+			// Only when it changed, and never with the path: a download path change is the pass's job.
+			// Moving the session here would start the downloads at the new path before the user read
+			// the old_download_folder warning, and rebuilding it at the old path would read a library
+			// the user already moved as a swap (decisions/034). An incomplete config has no session
+			// yet; the first pass builds it right.
 			server.Torrents.SetUploadDisabled(config.DisableSeeding)
-			pathChanged := previous != nil && filepath.Clean(previous.DownloadPath()) != filepath.Clean(config.DownloadPath())
 			if path := config.DownloadPath(); path != "" && !pathChanged && (previous == nil || previous.DisableSeeding != config.DisableSeeding) {
 				if _, err := server.Torrents.Ensure(path); err != nil {
 					logger.Logger.Warn().Err(err).Msg("Failed to apply disable_seeding to the torrent session; the next pass retries")
@@ -184,10 +189,12 @@ func handleUpdateConfig(server *Server) http.HandlerFunc {
 		}
 
 		resp := ConfigUpdateResponse{Message: "Configuration updated successfully"}
-		if old := oldDownloadFolderLeft(previous, &config); old != nil {
-			logger.Logger.Warn().Str("old", old.Path).Uint64("bytes", old.Bytes).Str("new", config.DownloadPath()).
-				Msg("The library moved but the old download folder still holds data: the torrents will download again at the new path. Move the old folder there to keep it")
-			resp.OldDownloadFolder = old
+		if pathChanged {
+			if old := oldDownloadFolderLeft(previous.DownloadPath()); old != nil {
+				logger.Logger.Warn().Str("old", old.Path).Str("new", config.DownloadPath()).
+					Msg("The library moved but the old download folder still holds data: the torrents will download again at the new path. Move the old folder there to keep it")
+				resp.OldDownloadFolder = old
+			}
 		}
 		JSONSuccess(w, http.StatusOK, resp)
 	}

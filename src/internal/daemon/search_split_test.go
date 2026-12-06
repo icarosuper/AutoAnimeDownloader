@@ -241,3 +241,17 @@ func TestSplitEntryContinuation_ChainThatStopsShortGivesNoOffset(t *testing.T) {
 		}
 	}
 }
+
+// With the 1st STAGE listed before the 2nd & 3rd STAGE on the 4th-6th entry, the walk still steps to
+// the direct predecessor and counts both: 11 + 1, never the 1st STAGE's count alone.
+func TestSplitEntryContinuation_StepsToTheDirectPredecessorWhateverTheEdgeOrder(t *testing.T) {
+	titles, relations, chain := sbrFourthToSixth()
+	relations.Edges = append([]anilist.MediaRelationEdge{
+		{RelationType: "PREQUEL", Node: sbrNode(190327, "JoJo no Kimyou na Bouken: Steel Ball Run - 1st STAGE", 1)},
+	}, relations.Edges...)
+	mockPrequelRelations(t, chain)
+
+	if _, offset, ok := splitEntryContinuation(titles, relations); !ok || offset != 12 {
+		t.Fatalf("got (%d, %v), want 12", offset, ok)
+	}
+}

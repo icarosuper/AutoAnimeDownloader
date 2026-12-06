@@ -8,7 +8,6 @@ import (
 
 	"AutoAnimeDownloader/src/internal/api"
 	"AutoAnimeDownloader/src/internal/files"
-	"AutoAnimeDownloader/src/internal/notifications"
 
 	"github.com/urfave/cli/v2"
 )
@@ -131,10 +130,10 @@ func handleConfigSet(key, value string) error {
 // oldDownloadFolderWarning is printed when the library moved and the old download folder was left
 // with data: the save went through, but the torrents will download again at the new path.
 func oldDownloadFolderWarning(old *api.OldDownloadFolder) string {
-	return fmt.Sprintf("Warning: the old download folder %s still holds %s. The torrents will download again at the new path "+
+	return fmt.Sprintf("Warning: the old download folder %s still holds downloads. The torrents will download again at the new path "+
 		"(on the next check or manual download) and that copy is left behind. To keep it, set completed_anime_path back "+
 		"right away, move the library folder (with its .torrents) to the new place, and point the path at it.",
-		old.Path, notifications.Gigabytes(old.Bytes))
+		old.Path)
 }
 
 // configSetSummary is the line `config set` prints. It echoes the value so a mistyped one shows up,

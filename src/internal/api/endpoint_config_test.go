@@ -662,22 +662,11 @@ func TestHandleUpdateConfig_WarnsAboutTheOldDownloadFolder(t *testing.T) {
 		t.Helper()
 		fm := &mockFileManager{configs: &files.Config{CompletedAnimePath: oldLib, CheckInterval: 10}}
 		srv := &Server{State: daemon.NewState(), FileManager: fm}
-		body, _ := json.Marshal(files.Config{CompletedAnimePath: newLib, CheckInterval: 10})
-		w := httptest.NewRecorder()
-		handleUpdateConfig(srv)(w, httptest.NewRequest(http.MethodPut, "/api/v1/config", bytes.NewBuffer(body)))
-		if w.Code != http.StatusOK {
-			t.Fatalf("status %d: %s", w.Code, w.Body.String())
-		}
-		var resp struct {
-			Data ConfigUpdateResponse `json:"data"`
-		}
-		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
-			t.Fatal(err)
-		}
+		resp := putConfig(t, srv, files.Config{CompletedAnimePath: newLib, CheckInterval: 10})
 		if fm.configs.CompletedAnimePath != newLib {
 			t.Errorf("the config was not saved: %q", fm.configs.CompletedAnimePath)
 		}
-		return resp.Data
+		return resp
 	}
 	writeFile := func(t *testing.T, path string, size int) {
 		t.Helper()
@@ -694,7 +683,7 @@ func TestHandleUpdateConfig_WarnsAboutTheOldDownloadFolder(t *testing.T) {
 		oldLib, newLib := filepath.Join(base, "old"), filepath.Join(base, "new")
 		writeFile(t, filepath.Join(oldLib, ".torrents", "abc", "ep01.mkv"), 2048)
 		got := put(t, oldLib, newLib)
-		want := &OldDownloadFolder{Path: filepath.Join(oldLib, ".torrents"), Bytes: 2048}
+		want := &OldDownloadFolder{Path: filepath.Join(oldLib, ".torrents")}
 		if got.OldDownloadFolder == nil || *got.OldDownloadFolder != *want {
 			t.Errorf("old_download_folder = %+v, want %+v", got.OldDownloadFolder, want)
 		}
@@ -713,6 +702,18 @@ func TestHandleUpdateConfig_WarnsAboutTheOldDownloadFolder(t *testing.T) {
 			t.Errorf("old_download_folder = %+v, want none", got.OldDownloadFolder)
 		}
 	})
+	t.Run("a symlink to the same folder", func(t *testing.T) {
+		base := t.TempDir()
+		lib := filepath.Join(base, "lib")
+		writeFile(t, filepath.Join(lib, ".torrents", "abc", "ep01.mkv"), 2048)
+		link := filepath.Join(base, "link")
+		if err := os.Symlink(lib, link); err != nil {
+			t.Skip(err)
+		}
+		if got := put(t, lib, link); got.OldDownloadFolder != nil {
+			t.Errorf("old_download_folder = %+v, want none", got.OldDownloadFolder)
+		}
+	})
 	t.Run("same path", func(t *testing.T) {
 		base := t.TempDir()
 		lib := filepath.Join(base, "lib")
@@ -723,22 +724,36 @@ func TestHandleUpdateConfig_WarnsAboutTheOldDownloadFolder(t *testing.T) {
 	})
 }
 
-// A save that changes the path AND disable_seeding leaves the session where it is: rebuilding it
-// here would move it to the new path before the user read the old_download_folder warning.
+// A save that changes the path AND disable_seeding leaves the session to the pass: moving it to the
+// new path would start the downloads there before the user read the old_download_folder warning,
+// and rebuilding it at the old path would read a library the user already moved as a swap.
 func TestHandleUpdateConfig_PathChangeLeavesTheSessionToThePass(t *testing.T) {
 	backend := torrents.NewFakeBackend()
 	fm := &mockFileManager{configs: &files.Config{CompletedAnimePath: "/tmp/old", CheckInterval: 10}}
 	srv := &Server{State: daemon.NewState(), FileManager: fm, Torrents: backend}
-	body, _ := json.Marshal(files.Config{CompletedAnimePath: "/tmp/new", CheckInterval: 10, DisableSeeding: true})
-	w := httptest.NewRecorder()
-	handleUpdateConfig(srv)(w, httptest.NewRequest(http.MethodPut, "/api/v1/config", bytes.NewBuffer(body)))
-	if w.Code != http.StatusOK {
-		t.Fatalf("status %d: %s", w.Code, w.Body.String())
-	}
+	putConfig(t, srv, files.Config{CompletedAnimePath: "/tmp/new", CheckInterval: 10, DisableSeeding: true})
 	if calls := backend.EnsureCalls(); len(calls) != 0 {
 		t.Errorf("Ensure called with %v, want no call", calls)
 	}
 	if !backend.UploadDisabled {
 		t.Error("the upload setting must still be stored for the pass")
 	}
+}
+
+// putConfig PUTs cfg and returns the decoded answer, failing on anything but 200.
+func putConfig(t *testing.T, srv *Server, cfg files.Config) ConfigUpdateResponse {
+	t.Helper()
+	body, _ := json.Marshal(cfg)
+	w := httptest.NewRecorder()
+	handleUpdateConfig(srv)(w, httptest.NewRequest(http.MethodPut, "/api/v1/config", bytes.NewBuffer(body)))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+	var resp struct {
+		Data ConfigUpdateResponse `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	return resp.Data
 }

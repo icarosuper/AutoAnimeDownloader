@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
-	"slices"
 	"testing"
 	"time"
 )
@@ -298,30 +297,27 @@ func getAnimeTitleSafe(anime anilist.MediaList) string {
 // BEASTARS FINAL SEASON Part 1 ("BEASTARS Season 3") keeps its season: 3 is not the part. Titles are
 // never second-guessed (decisions/132).
 func ExtractAnimeSeasonPart(title anilist.Title, synonyms []string) (season, part *int) {
-	titles := make([]string, 0, 2)
+	candidates := make([]string, 0, 2+len(synonyms))
 	if title.English != nil {
-		titles = append(titles, *title.English)
+		candidates = append(candidates, *title.English)
 	}
 	if title.Romaji != nil {
-		titles = append(titles, *title.Romaji)
+		candidates = append(candidates, *title.Romaji)
 	}
+	nTitles := len(candidates)
+	candidates = append(candidates, synonyms...)
 
-	for _, s := range append(slices.Clone(titles), synonyms...) {
+	for _, s := range candidates {
 		if part = nyaa.ExtractPart(s); part != nil {
 			break
 		}
 	}
-	for _, s := range titles {
-		if season = nyaa.ExtractSeason(s); season != nil {
-			return season, part
-		}
-	}
-	for _, s := range synonyms {
+	for i, s := range candidates {
 		sn := nyaa.ExtractSeason(s)
 		if sn == nil {
 			continue
 		}
-		if part != nil && *sn == *part && nyaa.ExtractPart(s) == nil {
+		if i >= nTitles && part != nil && *sn == *part && nyaa.ExtractPart(s) == nil {
 			continue
 		}
 		return sn, part

@@ -301,9 +301,6 @@ func splitEntryContinuation(titles anilist.Title, relations anilist.MediaRelatio
 		if n == 1 {
 			return base, offset, true
 		}
-		if node.Id == 0 {
-			return "", 0, false
-		}
 		relations, ok = fetchPrequelRelations(node.Id)
 		if !ok {
 			return "", 0, false
@@ -316,9 +313,12 @@ func splitEntryContinuation(titles anilist.Title, relations anilist.MediaRelatio
 // maxSplitChain bounds the walk: one hop per entry before this one. Steel Ball Run needs two.
 const maxSplitChain = 4
 
-// sameBasePrequel is the episode-counting PREQUEL with the same base title and an ordinal below
-// the entry's, plus that ordinal.
+// sameBasePrequel is the episode-counting PREQUEL with the same base title and the highest ordinal
+// below the entry's, plus that ordinal: the direct predecessor, so a relation list that also names an
+// earlier stage does not make the walk skip the stage in between, whatever the edge order.
 func sameBasePrequel(relations anilist.MediaRelations, base string, below int) (anilist.MediaRelationNode, int, bool) {
+	var best anilist.MediaRelationNode
+	bestN := 0
 	for _, edge := range relations.Edges {
 		node := edge.Node
 		if edge.RelationType != "PREQUEL" || node.Episodes == nil || *node.Episodes <= 0 || node.Title.Romaji == nil ||
@@ -329,16 +329,19 @@ func sameBasePrequel(relations anilist.MediaRelations, base string, below int) (
 		if !ok || !strings.EqualFold(prequelBase, base) {
 			continue
 		}
-		if n, ok := suffixOrdinal(prequelSuffix); ok && n < below {
-			return node, n, true
+		if n, ok := suffixOrdinal(prequelSuffix); ok && n < below && n > bestN {
+			best, bestN = node, n
 		}
 	}
-	return anilist.MediaRelationNode{}, 0, false
+	return best, bestN, bestN > 0
 }
 
 // fetchPrequelRelations reads a prequel's own relations. A var so the tests feed the chain without
 // AniList. GetMediaByID caches per id; Critical because it runs inside the pass's search.
 var fetchPrequelRelations = func(id int) (anilist.MediaRelations, bool) {
+	if id == 0 { // a node from a query that does not ask for the id
+		return anilist.MediaRelations{}, false
+	}
 	ml, err := anilist.GetMediaByID(id, anilist.PriorityCritical)
 	if err != nil && !errors.Is(err, anilist.ErrFromCache) {
 		logger.Logger.Warn().Err(err).Int("media_id", id).Msg("Could not fetch a split entry's prequel; no offset this time")

@@ -394,7 +394,7 @@ export async function getConfig(): Promise<Config> {
  * still holds torrents; the save went through, the UI only warns. */
 export interface ConfigUpdateResult {
   message: string
-  old_download_folder?: { path: string; bytes: number }
+  old_download_folder?: { path: string }
 }
 
 export async function updateConfig(config: Config): Promise<ConfigUpdateResult> {

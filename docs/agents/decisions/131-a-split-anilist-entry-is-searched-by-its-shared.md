@@ -80,12 +80,14 @@ prequel is ordinal 1". Steel Ball Run - 4th-6th STAGE (220622, airing around 202
 `2nd & 3rd STAGE` (11 eps) as its prequel, and Erai ended that one at `Steel Ball Run - 12`, so
 episode 1 is `- 13`. When the same-base prequel's ordinal is 2 or more, `fetchPrequelRelations`
 reads that prequel by id (`GetMediaByID`, cached per id; the relation nodes now carry `id`) and the
-walk goes on through same-base prequels with a lower ordinal, summing, until the ordinal-1 one:
+walk goes on through the closest lower-ordinal same-base prequel at each hop, whatever the edge
+order, summing, until the ordinal-1 one:
 11 + 1 = 12. Stone Ocean Part 2, the 1st STAGE's prequel, has another base and is never reached. A
 chain that does not get there (fetch failed, no lower-ordinal same-base prequel, a node without an
 id, more than `maxSplitChain` hops) still gives no offset, for the reason in the paragraph above.
 Pinned by `TestSplitEntryContinuation_WalksTheChainToTheFirstStage`,
-`TestSearchSingleEpisode_SplitEntryAfterALaterStage` and
+`TestSearchSingleEpisode_SplitEntryAfterALaterStage`,
+`TestSplitEntryContinuation_StepsToTheDirectPredecessorWhateverTheEdgeOrder` and
 `TestSplitEntryContinuation_ChainThatStopsShortGivesNoOffset`. The pack path is still left out, so
 a fully pending 4th-6th STAGE downloads one by one. The paragraph above that says the entries before
 the prequel "can't be summed" describes the list query alone; the fetch is what sums them.

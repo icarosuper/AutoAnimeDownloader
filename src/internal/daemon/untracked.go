@@ -75,8 +75,7 @@ func findUntracked(downloadPath string, saved []files.EpisodeStruct, torrents []
 	}
 	for _, e := range entries {
 		name := e.Name()
-		// .aad_root, .ignore, the hardlink probe; and a loose file was never a torrent's folder.
-		if strings.HasPrefix(name, ".") || !e.IsDir() || inSession[name] || recorded[strings.ToLower(name)] {
+		if !isTorrentFolder(e) || inSession[name] || recorded[strings.ToLower(name)] {
 			continue
 		}
 		dir := filepath.Join(downloadPath, name)
@@ -90,24 +89,45 @@ func findUntracked(downloadPath string, saved []files.EpisodeStruct, torrents []
 	return items
 }
 
-// DownloadFolderBytes is what the torrent folders of the download folder at dir hold: the same
-// subfolders findUntracked reads, skipping the daemon's dotted markers. 0 when the folder is gone.
-// PUT /config asks it about the old download folder when completed_anime_path changes: a non-zero
-// answer means the library was repointed without moving the data, so the torrents download again
-// at the new path and the old copy is left with nothing that tracks it.
-func DownloadFolderBytes(dir string) uint64 {
+// DownloadFolderHasData reports whether a torrent folder of the download folder at dir holds a
+// non-empty file: the same subfolders findUntracked reads, skipping the daemon's dotted markers.
+// false when the folder is gone. PUT /config asks it about the old download folder when
+// completed_anime_path changes: true means the library was repointed without moving the data, so
+// the torrents download again at the new path and the old copy is left with nothing that tracks it.
+// A zero-byte file is not data: a torrent preallocated but never written has nothing to keep.
+// It stops at the first such file: it runs inside the request, and summing a large library on a
+// network mount outlasted the CLI's 30s timeout.
+func DownloadFolderHasData(dir string) bool {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return 0
+		return false
 	}
-	var total uint64
 	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), ".") || !e.IsDir() {
+		if !isTorrentFolder(e) {
 			continue
 		}
-		total += treeSize(filepath.Join(dir, e.Name()))
+		found := false
+		_ = filepath.WalkDir(filepath.Join(dir, e.Name()), func(_ string, d fs.DirEntry, err error) error {
+			if err != nil || !d.Type().IsRegular() {
+				return nil
+			}
+			if info, err := d.Info(); err == nil && info.Size() > 0 {
+				found = true
+				return fs.SkipAll
+			}
+			return nil
+		})
+		if found {
+			return true
+		}
 	}
-	return total
+	return false
+}
+
+// isTorrentFolder tells a torrent's folder from what else the download folder holds: .aad_root,
+// .ignore and the hardlink probe are dotted, and a loose file was never a torrent's folder.
+func isTorrentFolder(e fs.DirEntry) bool {
+	return e.IsDir() && !strings.HasPrefix(e.Name(), ".")
 }
 
 // untrackedDirKey is a folder's key in notification_state: its name, which rain takes from the

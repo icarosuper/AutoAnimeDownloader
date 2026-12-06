@@ -152,7 +152,7 @@
   "config_btn_save": "Save",
   "config_btn_saving": "Saving...",
   "config_saved": "Configuration saved successfully",
-  "config_old_download_folder": "Saved, but the old download folder {path} still holds {size}. The torrents will download again at the new path (on the next check or manual download) and that copy is left behind. To keep it, set the path back right away, move the library folder (with its .torrents) to the new place, and point the path at it.",
+  "config_old_download_folder": "Saved, but the old download folder {path} still holds downloads. The torrents will download again at the new path (on the next check or manual download) and that copy is left behind. To keep it, set the path back right away, move the library folder (with its .torrents) to the new place, and point the path at it.",
   "config_error_load": "Failed to load configuration",
   "config_error_save": "Failed to save configuration",
   "config_val_completed_path": "Completed anime path is required",

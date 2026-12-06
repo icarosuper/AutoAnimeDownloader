@@ -152,7 +152,7 @@
   "config_btn_save": "Salvar",
   "config_btn_saving": "Salvando...",
   "config_saved": "Configurações salvas com sucesso",
-  "config_old_download_folder": "Salvo, mas a pasta de downloads antiga {path} ainda tem {size}. Os torrents serão baixados de novo no caminho novo (na próxima verificação ou download manual) e essa cópia fica para trás. Para aproveitá-la, volte o caminho imediatamente, mova a pasta da biblioteca (com a .torrents dentro) para o lugar novo e aponte o caminho para ela.",
+  "config_old_download_folder": "Salvo, mas a pasta de downloads antiga {path} ainda tem downloads. Os torrents serão baixados de novo no caminho novo (na próxima verificação ou download manual) e essa cópia fica para trás. Para aproveitá-la, volte o caminho imediatamente, mova a pasta da biblioteca (com a .torrents dentro) para o lugar novo e aponte o caminho para ela.",
   "config_error_load": "Falha ao carregar configurações",
   "config_error_save": "Falha ao salvar configurações",
   "config_val_completed_path": "Pasta de animes completos é obrigatória",

@@ -27,18 +27,25 @@ Three properties that fell out for free and are intentional:
 
 **Amendment (2026-12-05):** repointing `completed_anime_path` at an empty folder is still allowed,
 but it is no longer silent. `PUT /config` (`oldDownloadFolderLeft` in `internal/api/endpoint_config.go`)
-measures the old `.torrents` (`daemon.DownloadFolderBytes`, torrent folders only, markers skipped)
+checks the old `.torrents` (`daemon.DownloadFolderHasData`, torrent folders only, markers skipped, zero-byte files ignored: a torrent preallocated
+but never written has nothing to keep)
 and, when it holds data, saves anyway and answers `old_download_folder`; the Config page and
 `config set` show it as a warning. It warns instead of refusing because repointing to a fresh drive
 and downloading again is a legitimate choice, and because the warning lands before the session moves:
 setting the path back right away still keeps the data. The session moves on the next `Ensure` with
 the new path (the pass, a manual or standalone download), so the same PUT skips its
-disable_seeding `Ensure` when the path changed too. Separately, `Session.Remove` logs a Warn when a
+disable_seeding `Ensure` when the path changed too; the pass applies both. Not `Ensure` at the old
+path either: after the recommended move-then-repoint, the old folder is gone and that `Ensure` would
+record a swap and a new root id, so the moved library reads as foreign on the next pass. Pinned by
+`TestHandleUpdateConfig_PathChangeLeavesTheSessionToThePass`. Two spellings of one folder (a
+symlink, a bind mount) are not a change (`sameDir`). Separately, `Session.Remove` logs a Warn when a
 torrent with metadata has no folder under the session's DataDir, since rain reports success either
 way. It cannot see a session that already wrote partial files at the wrong path. Pinned by
-`TestHandleUpdateConfig_WarnsAboutTheOldDownloadFolder`, `TestDownloadFolderBytes_CountsTorrentFoldersOnly`
+`TestHandleUpdateConfig_WarnsAboutTheOldDownloadFolder`, `TestDownloadFolderHasData_LooksInTorrentFoldersOnly`
 and `TestSessionRemove_WarnsWhenTheDataFolderIsMissing`. Don't turn the warning into a 400 (it
-would block a deliberate move to a new drive), and don't count the markers (every download folder
-has them, so every repoint would warn).
+would block a deliberate move to a new drive), don't count the markers (every download folder
+has them, so every repoint would warn), and don't size the folder to show it (the walk runs inside
+the request and a large library on a network mount outlasted the CLI's 30s timeout; the check stops
+at the first file).
 
 **Don't "fix" by:** clearing a record whose library file still exists "so the new library is complete" (the file is then tracked by nobody); assigning `LibraryPaths = created` in `organizeTorrent` (same orphan); returning the flag from `Ensure` instead of the latch (see above); replacing the markers with inode comparison (`syscall.Stat_t.Ino` does not exist on Windows); treating a marker-read error as "it vanished" (a permission failure would start wiping library records — that is why `readRootID` only swallows `IsNotExist`); cleaning `LibraryPaths` on every pass instead of only on a swap (that really would be the #29 violation); ~~dropping the marker rename in `MigrateSavePath`~~ (the migration was removed on 2026-08-24 — see #31; if it comes back, the marker rename becomes mandatory again for the same reason).
