@@ -4,16 +4,16 @@ Grouped by release: each section is **one** release, and its bump is the largest
 inside it — a task that doesn't touch the binary (docs, things outside the repo) rides along without
 changing the number. Only what is still to ship lives here: a section is deleted when its release
 ships (the GitHub Release and git history are the record), never kept struck through.
-Current version: `v2.11.4`. Stamp a version (tag, GitHub Release, AUR):
+Current version: `v2.12.0`. Stamp a version (tag, GitHub Release, AUR):
 the [release skill](../.claude/skills/release/SKILL.md).
 Anything not tied to a specific release — problems and features alike — lives in
 [backlog/](backlog/), one file per item.
 
 The order follows a single rule: **nothing that stamps the project's name ships before the rename**
 (Windows installer, ghcr image, README, social preview, landing page), otherwise it's a double
-migration. If presenting the repo to employers gets urgent, `v3.0.0` can move up ahead of `v2.12.0`.
+migration. If presenting the repo to employers gets urgent, `v3.0.0` can move up ahead of `v2.13.0`.
 
-## `v2.12.0` — dashboard recents
+## `v2.13.0` — dashboard recents
 
 A shelf of just-landed, still-unwatched episodes on Status, and last-check rows that open the
 anime. Independent of the picker; does not wait for the `v3.0.0` UI overhaul.
@@ -21,7 +21,7 @@ anime. Independent of the picker; does not wait for the `v3.0.0` UI overhaul.
 - Recents shelf, clickable last-check rows. Spec designed on 2026-10-23:
   [dashboard-recent-shelf](superpowers/specs/2026-10-23-dashboard-recent-shelf-design.md).
 
-## `v2.13.0` — episode torrent picker
+## `v2.14.0` — episode torrent picker
 
 - Pick torrent when downloading / redownloading a single episode — same screen as the
   whole-title picker in `v2.7.0`, singles search instead of packs. Own spec; do not start
