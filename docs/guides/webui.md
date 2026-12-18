@@ -40,9 +40,10 @@ Per-anime episode list, opened by clicking an anime on the Status page:
 Search AniList and add a title as a **standalone** anime (tracked without being on any AniList
 list). An AniList account is optional; this is the entry point for an install with none.
 
-Clicking Add on a card first searches ranked whole-title torrents. An empty first search adds
-without opening the picker (singles, or track-with-zero for an unreleased title). A non-empty
-list, or Nyaa being down, opens the [torrent picker](#torrent-picker).
+Clicking Add on an anime that is still airing (or not out yet) adds it straight away, with no
+torrent search: the daemon downloads its episodes as they come out. For any other anime, Add
+first searches ranked whole-title torrents. An empty first search adds without opening the
+picker (single episodes). A non-empty list, or Nyaa being down, opens the [torrent picker](#torrent-picker).
 
 <a id="torrent-picker"></a>
 

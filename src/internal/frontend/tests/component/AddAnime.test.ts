@@ -39,12 +39,12 @@ vi.spyOn(toast, 'success')
 vi.spyOn(toast, 'info')
 vi.spyOn(toast, 'error')
 
-function result(blockReason: BlockReason, id = 21): AniListSearchResult {
+function result(blockReason: BlockReason, id = 21, status = 'FINISHED'): AniListSearchResult {
   return {
     id,
     title: 'One Piece',
     format: 'TV',
-    status: 'RELEASING',
+    status,
     year: 1999,
     episodes: 0,
     cover: '',
@@ -229,6 +229,28 @@ describe('AddAnime — first search', () => {
     })
     expect(screen.getByRole('button', { name: /^add$|^adicionar$/i })).toBeEnabled()
   })
+
+  it.each(['RELEASING', 'NOT_YET_RELEASED'])(
+    '%s skips the candidates search and adds without magnet',
+    async (status) => {
+      searchAniList.mockResolvedValue([result('', 21, status)])
+      getTorrentCandidates.mockResolvedValue({
+        query: 'One Piece',
+        media: { title: 'One Piece', format: 'TV' },
+        items: [candidate({ name: '[Group] One Piece - 01-04 (1080p)', range_end: 4 })],
+      })
+      render(AddAnime)
+      await search()
+
+      await fireEvent.click(screen.getByRole('button', { name: /^add$|^adicionar$/i }))
+
+      await waitFor(() => expect(addStandaloneAnime).toHaveBeenCalledWith(21))
+      expect(addStandaloneAnime.mock.calls[0][1]).toBeUndefined()
+      expect(getTorrentCandidates).not.toHaveBeenCalled()
+      expect(push).not.toHaveBeenCalled()
+      expect(get(pickerCache)).toBeNull()
+    },
+  )
 
   it('other first-search errors toast and stay on the card', async () => {
     searchAniList.mockResolvedValue([result('')])
