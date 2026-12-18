@@ -93,26 +93,25 @@
   // list. The 409 translated below is the last word; there is no retry or revalidation, the
   // next search already comes correct.
   //
-  // An anime still airing never opens the picker: the only packs Nyaa has for it are partial
+  // A RELEASING anime POSTs without searching: the only packs Nyaa has for it are partial
   // batches or packs of something else, and the daemon already takes a pack on its own when one
-  // covers the pending window (decisions/108, rule 6). NOT_YET_RELEASED never reaches the screen:
-  // the search hides it.
-  const SKIP_PICKER_STATUSES = new Set(["RELEASING"]);
-
-  // First search (no q) decides the route: empty items POSTs today's add and stays; a
-  // non-empty list or NYAA_UNAVAILABLE opens the picker without saving; any other GET
+  // covers the pending window (decisions/108, rule 6). Not isAiringStatus on purpose: a HIATUS
+  // anime has whole-run batches and keeps the picker. NOT_YET_RELEASED never reaches the screen.
+  //
+  // Otherwise the first search (no q) decides the route: empty items POSTs today's add and
+  // stays; a non-empty list or NYAA_UNAVAILABLE opens the picker without saving; any other GET
   // error toasts and stays. `adding` is always cleared in finally so a return from the
   // picker is not stuck on the in-flight button.
   async function add(result: AniListSearchResult): Promise<void> {
     adding = new Set(adding).add(result.id);
     try {
-      if (SKIP_PICKER_STATUSES.has(result.status)) {
-        await addWithoutPicker(result);
+      if (result.status === "RELEASING") {
+        await addWithoutPicker(result.id);
         return;
       }
       const { query, items } = await getTorrentCandidates(result.id);
       if (items.length === 0) {
-        await addWithoutPicker(result);
+        await addWithoutPicker(result.id);
         return;
       }
       pickerCache.set({ mediaId: result.id, query, items, error: null, media: pickerMediaFrom(result) });
@@ -137,17 +136,17 @@
     }
   }
 
-  async function addWithoutPicker(result: AniListSearchResult): Promise<void> {
-    const { added: count } = await addStandaloneAnime(result.id);
-    added = new Set(added).add(result.id);
+  async function addWithoutPicker(mediaId: number): Promise<void> {
+    const { added: count } = await addStandaloneAnime(mediaId);
+    added = new Set(added).add(mediaId);
     if (count > 0) {
       toast.success(m.add_toast_added({ count }), undefined, {
         href: "#/downloads",
         label: m.add_toast_downloads_link(),
       });
     } else {
-      // A dry "0 episodes added" would read as failure in the most common case: an anime
-      // that hasn't premiered yet.
+      // A dry "0 episodes added" would read as failure, and the usual cause is not one: the
+      // aired episodes just aren't on Nyaa yet.
       toast.info(m.add_toast_tracked_no_episodes());
     }
   }

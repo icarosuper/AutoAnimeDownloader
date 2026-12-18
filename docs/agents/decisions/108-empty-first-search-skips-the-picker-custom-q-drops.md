@@ -1,6 +1,6 @@
 # 108. Empty first search skips the picker; custom q drops variants; description is on demand; add-with-magnet writes the id after the torrent
 
-**Location:** Add's first `getTorrentCandidates` and `SKIP_PICKER_STATUSES` (`AddAnime.svelte`); `PreviewWholeTitleTorrents`
+**Location:** Add's `RELEASING` check and first `getTorrentCandidates` (`AddAnime.svelte`); `PreviewWholeTitleTorrents`
 (`daemon/preview.go`) for a custom `q`; `GET /api/v1/animes/{id}/torrent-candidates/{nyaaId}`;
 `DownloadStandaloneAnimeWithMagnet` (`daemon/standalone.go`) and `POST /standalone-animes`.
 

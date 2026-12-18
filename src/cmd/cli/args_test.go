@@ -35,8 +35,8 @@ func TestReorderInterspersedFlags(t *testing.T) {
 		},
 		{
 			name: "double-dash stops reordering",
-			in:   []string{"aad", "animes", "search", "--", "--unreleased"},
-			want: []string{"aad", "animes", "search", "--", "--unreleased"},
+			in:   []string{"aad", "animes", "search", "--", "--foo"},
+			want: []string{"aad", "animes", "search", "--", "--foo"},
 		},
 		{
 			name: "replace magnet and yes after id",

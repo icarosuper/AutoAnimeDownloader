@@ -230,27 +230,24 @@ describe('AddAnime — first search', () => {
     expect(screen.getByRole('button', { name: /^add$|^adicionar$/i })).toBeEnabled()
   })
 
-  it.each(['RELEASING'])(
-    '%s skips the candidates search and adds without magnet',
-    async (status) => {
-      searchAniList.mockResolvedValue([result('', 21, status)])
-      getTorrentCandidates.mockResolvedValue({
-        query: 'One Piece',
-        media: { title: 'One Piece', format: 'TV' },
-        items: [candidate({ name: '[Group] One Piece - 01-04 (1080p)', range_end: 4 })],
-      })
-      render(AddAnime)
-      await search()
+  it('RELEASING skips the candidates search and adds without magnet', async () => {
+    searchAniList.mockResolvedValue([result('', 21, 'RELEASING')])
+    getTorrentCandidates.mockResolvedValue({
+      query: 'One Piece',
+      media: { title: 'One Piece', format: 'TV' },
+      items: [candidate({ name: '[Group] One Piece - 01-04 (1080p)', range_end: 4 })],
+    })
+    render(AddAnime)
+    await search()
 
-      await fireEvent.click(screen.getByRole('button', { name: /^add$|^adicionar$/i }))
+    await fireEvent.click(screen.getByRole('button', { name: /^add$|^adicionar$/i }))
 
-      await waitFor(() => expect(addStandaloneAnime).toHaveBeenCalledWith(21))
-      expect(addStandaloneAnime.mock.calls[0][1]).toBeUndefined()
-      expect(getTorrentCandidates).not.toHaveBeenCalled()
-      expect(push).not.toHaveBeenCalled()
-      expect(get(pickerCache)).toBeNull()
-    },
-  )
+    await waitFor(() => expect(addStandaloneAnime).toHaveBeenCalledWith(21))
+    expect(addStandaloneAnime.mock.calls[0][1]).toBeUndefined()
+    expect(getTorrentCandidates).not.toHaveBeenCalled()
+    expect(push).not.toHaveBeenCalled()
+    expect(get(pickerCache)).toBeNull()
+  })
 
   it('other first-search errors toast and stay on the card', async () => {
     searchAniList.mockResolvedValue([result('')])
