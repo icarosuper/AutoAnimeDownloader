@@ -116,7 +116,7 @@ request already covers isn't "in passing", it's the job. (Portuguese text is the
 - [Environment Variables](docs/agents/environment.md) — read when touching env vars or dev setup
 - [Testing](docs/agents/testing.md) — read when writing or running tests; mock patterns
 - [Commands](docs/agents/commands.md) — read when building or running the daemon/frontend
-- [Finish](.claude/skills/finish/SKILL.md) — skill, user-invoked only (`/finish [level]`); closes out the uncommitted change: simplify, code-review (asks when a finding needs a decision), decision-checker, tests, docs, commit to the current branch
+- [Finish](.claude/skills/finish/SKILL.md) — skill, user-invoked only; runs simplify, code-review (asks when a finding needs a decision), decision-checker, tests and docs over the uncommitted change or unpushed commits (`/finish [level] [ref]`), then commits the fixes to the current branch
 - [Release](.claude/skills/release/SKILL.md) — skill; stamping a version (tag, GitHub Release, AUR), only when the user asks for a release
 - [Decisions](docs/agents/decisions/index.md) — read before "fixing" unusual patterns; one self-contained file per decision. **Read the index (`index.md`) and open only the entries that matter**; for a keyword, `grep -ril "<word>" docs/agents/decisions/`. Never edit the index by hand — it is generated
 - [Debug Anime](.claude/skills/debug-anime/SKILL.md) — skill; follow when animes fail to download (`make debug-anime`, `make debug-batch`, search/filter diagnosis step by step)
