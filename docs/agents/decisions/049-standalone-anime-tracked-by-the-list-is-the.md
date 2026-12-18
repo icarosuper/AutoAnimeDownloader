@@ -32,5 +32,5 @@
 - Bringing back a `blacklist` block reason, or fetching `customLists` for every status "so the guard sees the blacklist": a standalone add is a direct request and ignores the blacklist (see (c)).
 - Letting status deletion vote on a standalone "because every account agrees", or dropping the standalone ids from `onDiskMediaIDs` to save an argument: a list that never adopted the anime has no say over it, and the anime is re-downloaded on the next pass (see (e)).
 - Consolidating `DownloadStandaloneAnime` with `handleSavedEpisodes` "to reuse the save" (see (d)).
-- Filtering the standalone by `DownloadMediaStatuses` on append: whoever asked for the anime by hand wants to track it also while it is `NOT_YET_RELEASED`.
+- Filtering the standalone by `DownloadMediaStatuses` on append: the user asked for the anime by hand. A `NOT_YET_RELEASED` standalone still exists — added through the CLI/API by media id, kept from before the search hid unreleased titles, or moved back by AniList — and it must stay tracked. The search screen no longer offers one ([#50](050-standalone-search-the-unreleased-filter-is-server.md), reversal), which does not change this rule.
 - Reintroducing `anilist_usernames` as a required field (on any of the four layers) "because the app is about the AniList list": it stopped being (see (g)).

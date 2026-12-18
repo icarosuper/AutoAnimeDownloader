@@ -35,48 +35,18 @@ func getSearch(t *testing.T, url string) *httptest.ResponseRecorder {
 	return rec
 }
 
-// TestHandleAniListSearch_IncludeUnreleased: the parameter has to REACH the query. A test that
-// only looked at status 200 would pass with the handler ignoring the parameter entirely.
-func TestHandleAniListSearch_IncludeUnreleased(t *testing.T) {
-	tests := []struct {
-		name           string
-		url            string
-		wantStatusNot  bool
-		wantStatusCode int
-	}{
-		{"absent hides unreleased", "/api/v1/anilist/search?q=one", true, http.StatusOK},
-		{"false hides unreleased", "/api/v1/anilist/search?q=one&include_unreleased=false", true, http.StatusOK},
-		{"true shows everything", "/api/v1/anilist/search?q=one&include_unreleased=true", false, http.StatusOK},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var sent string
-			defer captureSearchQuery(&sent)()
-
-			rec := getSearch(t, tt.url)
-			if rec.Code != tt.wantStatusCode {
-				t.Fatalf("want %d, got %d: %s", tt.wantStatusCode, rec.Code, rec.Body.String())
-			}
-			if got := strings.Contains(sent, "status_not"); got != tt.wantStatusNot {
-				t.Fatalf("status_not in query = %v, want %v. Query: %s", got, tt.wantStatusNot, sent)
-			}
-		})
-	}
-}
-
-// TestHandleAniListSearch_InvalidBoolIs400: a non-boolean value is a client error, not a
-// silent "assume false" — same contract as keep_data/block on /torrents.
-func TestHandleAniListSearch_InvalidBoolIs400(t *testing.T) {
+// TestHandleAniListSearch_HidesUnreleased: the filter has to REACH the query. A test that only
+// looked at status 200 would pass with the filter gone.
+func TestHandleAniListSearch_HidesUnreleased(t *testing.T) {
 	var sent string
 	defer captureSearchQuery(&sent)()
 
-	rec := getSearch(t, "/api/v1/anilist/search?q=one&include_unreleased=maybe")
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("want 400, got %d: %s", rec.Code, rec.Body.String())
+	rec := getSearch(t, "/api/v1/anilist/search?q=one")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("want 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if sent != "" {
-		t.Fatal("an invalid parameter must not spend a call from AniList's 30/min limit")
+	if !strings.Contains(sent, "status_not: NOT_YET_RELEASED") {
+		t.Fatalf("the query must hide unreleased titles: %s", sent)
 	}
 }
 

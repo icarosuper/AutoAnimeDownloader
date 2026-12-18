@@ -26,14 +26,15 @@
 5. **`name` / `nyaa_id` / `size_bytes` are optional on POST** because a magnet URI cannot rebuild
    coverage or the Nyaa size. The picker sends them from the selected row; a pasted magnet may
    omit them (coverage then unknown, disk guard without a size).
-6. **An airing or unreleased anime skips the picker entirely.** When the search card's AniList
-   `status` is `RELEASING` or `NOT_YET_RELEASED`, Add POSTs `/standalone-animes` without a magnet
+6. **An airing anime skips the picker entirely.** When the search card's AniList `status` is
+   `RELEASING`, Add POSTs `/standalone-animes` without a magnet
    and never calls the candidates GET. The packs Nyaa usually has for such a title are a partial
    batch or another work that matches the title words (a spin-off, the previous season). A partial
    batch that is worth taking — a long series' 1–1000 ([#59](059-batch-eligibility-stopped-being-metadata-and.md)) —
    is the daemon's own `pickBatches` choice when it covers the pending window, and the CLI's
    `animes candidates` + `add --magnet` still let the user choose one by hand. `HIATUS`, `CANCELLED` and
-   `FINISHED` keep the picker: those have whole-run batches.
+   `FINISHED` keep the picker: those have whole-run batches. `NOT_YET_RELEASED` never reaches the
+   card: the search hides it ([#50](050-standalone-search-the-unreleased-filter-is-server.md)).
 
 **Why:** the ranking is still the right default; the picker is a confirm step, not a Nyaa
 browser. Fetching eight `/view/<id>` pages up front is the cost [sources.md](../sources.md) called

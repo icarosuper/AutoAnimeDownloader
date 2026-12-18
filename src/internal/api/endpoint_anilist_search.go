@@ -43,12 +43,6 @@ func handleAniListSearch(server *Server) http.HandlerFunc {
 			return
 		}
 
-		includeUnreleased, err := parseBoolQueryParam(r, "include_unreleased")
-		if err != nil {
-			JSONError(w, http.StatusBadRequest, "INVALID_QUERY_PARAM", err.Error())
-			return
-		}
-
 		config, err := server.FileManager.LoadConfigs()
 		if err != nil {
 			logger.Logger.Error().Err(err).Msg("Failed to load config")
@@ -56,7 +50,7 @@ func handleAniListSearch(server *Server) http.HandlerFunc {
 			return
 		}
 
-		results, err := anilist.SearchMedia(term, includeUnreleased)
+		results, err := anilist.SearchMedia(term)
 		if err != nil {
 			logger.Logger.Error().Err(err).Str("term", term).Msg("AniList search failed")
 			JSONInternalError(w, err)

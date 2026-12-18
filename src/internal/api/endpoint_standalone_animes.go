@@ -22,8 +22,8 @@ type StandaloneAnimeRequest struct {
 }
 
 type StandaloneAnimeAddResponse struct {
-	// Added is how many episodes entered the queue now. 0 is a normal response: a
-	// NOT_YET_RELEASED anime (or one whose next episode has not aired) is still tracked.
+	// Added is how many episodes entered the queue now. 0 is a normal response: an anime with
+	// nothing aired yet (a NOT_YET_RELEASED id added through the CLI/API) is still tracked.
 	// The toast translates that, not an error code.
 	Added int `json:"added" example:"3"`
 }

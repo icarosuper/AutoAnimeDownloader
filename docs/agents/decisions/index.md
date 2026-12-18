@@ -61,7 +61,7 @@ do not edit by hand.
 - [**#47** — Notifications are grouped by window, and the body is escaped only when the preset is JSON](047-notifications-are-grouped-by-window-and-the-body.md)
 - [**#48** — `max_episodes_per_anime` never limited batches — the rule now lives on the pack window, not a count cap](048-max-episodes-per-anime-never-limited-batches-the.md)
 - [**#49** — Standalone anime: "tracked by the list" is the snapshot the daemon PROCESSES, and `DownloadStandaloneAnime` never calls `handleSavedEpisodes`](049-standalone-anime-tracked-by-the-list-is-the.md)
-- [**#50** — Standalone search: the unreleased filter is server-side and by concatenation, and a blocked card becomes a link instead of a dead end](050-standalone-search-the-unreleased-filter-is-server.md)
+- [**#50** — Standalone search: unreleased titles are always filtered in the AniList query, and a blocked card becomes a link instead of a dead end](050-standalone-search-the-unreleased-filter-is-server.md)
 - [**#51** — An episode number accepts 4 digits, except inside brackets](051-an-episode-number-accepts-4-digits-except-inside.md)
 - [**#52** — The episode list is synthesized, and an episode's key is (anime, number)](052-the-episode-list-is-synthesized-and-an-episodes.md)
 - [**#53** — Episode search drops batches and movies, and uses `hasMovieMarker` — not `isMovie`](053-episode-search-drops-batches-and-movies-and-uses.md)

@@ -20,7 +20,6 @@
   import Button from "../components/ui/Button.svelte";
   import Cover from "../components/ui/Cover.svelte";
   import Loading from "../components/Loading.svelte";
-  import Toggle from "../components/ui/Toggle.svelte";
   import { toast } from "../lib/stores/toast.js";
   import { pickerCache } from "../lib/stores/pickerCache.js";
   import * as m from "../lib/i18n/messages.js";
@@ -35,8 +34,6 @@
   const ANILIST_URL = "https://anilist.co/anime/";
 
   let term = "";
-  /** Off by default: anyone who lands here wants to download something now, and what hasn't premiered doesn't download. */
-  let includeUnreleased = false;
   let results: AniListSearchResult[] = [];
   let searching = false;
   let searchFailed = false;
@@ -60,12 +57,6 @@
 
   onDestroy(() => inFlight?.abort());
 
-  // The toggle only re-runs the search when one is already on screen: it changes the filter
-  // of a visible result. With no search yet, it only picks the parameter of the next submit.
-  function onToggleUnreleased(): void {
-    if (searched) runSearch();
-  }
-
   async function runSearch(): Promise<void> {
     const q = term.trim();
     inFlight?.abort();
@@ -84,7 +75,7 @@
     searchFailed = false;
 
     try {
-      const found = await searchAniList(q, includeUnreleased, controller.signal);
+      const found = await searchAniList(q, controller.signal);
       if (controller.signal.aborted) return;
       results = found;
       searched = true;
@@ -102,10 +93,11 @@
   // list. The 409 translated below is the last word; there is no retry or revalidation, the
   // next search already comes correct.
   //
-  // An anime still airing (or not out yet) never opens the picker: the only packs Nyaa has for
-  // it are partial batches or packs of something else, and the daemon already takes a pack on
-  // its own when one covers the pending window (decisions/108, rule 6).
-  const SKIP_PICKER_STATUSES = new Set(["RELEASING", "NOT_YET_RELEASED"]);
+  // An anime still airing never opens the picker: the only packs Nyaa has for it are partial
+  // batches or packs of something else, and the daemon already takes a pack on its own when one
+  // covers the pending window (decisions/108, rule 6). NOT_YET_RELEASED never reaches the screen:
+  // the search hides it.
+  const SKIP_PICKER_STATUSES = new Set(["RELEASING"]);
 
   // First search (no q) decides the route: empty items POSTs today's add and stays; a
   // non-empty list or NYAA_UNAVAILABLE opens the picker without saving; any other GET
@@ -264,13 +256,6 @@
       {$locale && m.add_btn_search()}
     </Button>
   </form>
-
-  <Toggle
-    id="add-include-unreleased"
-    bind:checked={includeUnreleased}
-    on:change={onToggleUnreleased}
-    label={($locale && m.add_toggle_unreleased()) || ""}
-  />
 
   {#if searching}
     <Loading message={$locale && m.add_search_placeholder()} />

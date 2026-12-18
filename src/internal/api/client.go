@@ -207,12 +207,9 @@ func (c *Client) GetPriorityDefaults() (nyaa.Priorities, error) {
 	return priorities, nil
 }
 
-func (c *Client) SearchAniList(term string, includeUnreleased bool) ([]AniListSearchResult, error) {
+func (c *Client) SearchAniList(term string) ([]AniListSearchResult, error) {
 	q := url.Values{}
 	q.Set("q", term)
-	if includeUnreleased {
-		q.Set("include_unreleased", "true")
-	}
 	var results []AniListSearchResult
 	if err := c.get("/api/v1/anilist/search?"+q.Encode(), &results); err != nil {
 		return nil, err

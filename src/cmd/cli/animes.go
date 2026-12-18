@@ -34,10 +34,7 @@ func animesCommand() *cli.Command {
 				Name:      "search",
 				Usage:     "Search AniList for animes to add",
 				ArgsUsage: "<query>",
-				Flags: []cli.Flag{
-					&cli.BoolFlag{Name: "unreleased", Usage: "Include unreleased titles"},
-				},
-				Action: handleAnimesSearch,
+				Action:    handleAnimesSearch,
 			},
 			{
 				Name:      "candidates",
@@ -211,7 +208,7 @@ func handleAnimesSearch(c *cli.Context) error {
 	if err := requireArgs(c, 1, "animes search <query>"); err != nil {
 		return err
 	}
-	results, err := getClient().SearchAniList(c.Args().Get(0), c.Bool("unreleased"))
+	results, err := getClient().SearchAniList(c.Args().Get(0))
 	if err != nil {
 		return mapClientError(err)
 	}

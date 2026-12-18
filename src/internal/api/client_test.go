@@ -33,8 +33,8 @@ func TestClientMethodsHitExpectedPaths(t *testing.T) {
 			_, err := c.GetPriorityDefaults()
 			return err
 		}},
-		{"SearchAniList", http.MethodGet, "/api/v1/anilist/search", map[string]string{"q": "frieren", "include_unreleased": "true"}, "", "[]", func(c *Client) error {
-			_, err := c.SearchAniList("frieren", true)
+		{"SearchAniList", http.MethodGet, "/api/v1/anilist/search", map[string]string{"q": "frieren"}, "", "[]", func(c *Client) error {
+			_, err := c.SearchAniList("frieren")
 			return err
 		}},
 		{"AddStandaloneAnime", http.MethodPost, "/api/v1/standalone-animes", nil, `{"media_id":21}`, "{}", func(c *Client) error {

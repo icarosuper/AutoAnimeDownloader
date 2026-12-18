@@ -38,8 +38,8 @@ type MediaSearchResult struct {
 
 // searchCache stores the result by term. It started paying off when the screen stopped
 // searching on every keystroke (decisions/050 (f)): with submit, the keys are whole
-// terms that repeat — the same user redoing the search, the unreleased toggle going back
-// and forth, another tab searching the same anime. The key is lowercase because AniList's
+// terms that repeat — the same user redoing the search, another tab searching the same
+// anime. The key is lowercase because AniList's
 // search is case-insensitive, so "One Piece" and "one piece" return the same thing and
 // there's no reason to spend two requests.
 //
@@ -57,34 +57,27 @@ const (
 	searchCacheMaxEntries = 1000
 )
 
-func searchCacheKey(term string, includeUnreleased bool) string {
-	return strings.ToLower(term) + "|" + strconv.FormatBool(includeUnreleased)
+func searchCacheKey(term string) string {
+	return strings.ToLower(term)
 }
 
 // SearchMedia searches AniList animes by term, with a searchTTL cache.
 //
-// includeUnreleased=false (the screen default) hides NOT_YET_RELEASED. The filter is
-// SERVER-SIDE on purpose: perPage is 20, and filtering after receiving would return searches
+// NOT_YET_RELEASED never comes back: an anime with nothing out has nothing to download, and
+// the screen no longer offers to track one ahead of its premiere (decisions/050 (c)). The filter
+// is SERVER-SIDE on purpose: perPage is 20, and filtering after receiving would return searches
 // with 4 useful results in an announcement season. Only NOT_YET_RELEASED is dropped —
 // CANCELLED and HIATUS stay, because an anime interrupted mid-airing has downloadable episodes.
-func SearchMedia(term string, includeUnreleased bool) ([]MediaSearchResult, error) {
-	key := searchCacheKey(term, includeUnreleased)
+func SearchMedia(term string) ([]MediaSearchResult, error) {
+	key := searchCacheKey(term)
 	if cached, ok := searchCache.get(key); ok {
 		return slices.Clone(cached), nil
-	}
-
-	// Concatenation, not a GraphQL variable with a null value: AniList ignores null arguments
-	// today, but depending on that would make the filter die silently if the semantics changed.
-	// Here, when includeUnreleased is true, the argument does not exist in the query.
-	statusFilter := ", status_not: NOT_YET_RELEASED"
-	if includeUnreleased {
-		statusFilter = ""
 	}
 
 	query := `
 		query SearchMedia($q: String) {
 			Page(perPage: 20) {
-				media(search: $q, type: ANIME, sort: SEARCH_MATCH` + statusFilter + `) {
+				media(search: $q, type: ANIME, sort: SEARCH_MATCH, status_not: NOT_YET_RELEASED) {
 					id
 					title {
 						english

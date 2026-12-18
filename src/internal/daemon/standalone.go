@@ -33,8 +33,9 @@ import (
 //
 //  2. Append: each standalone still missing comes in as GetMediaByIDs' synthetic MediaList, all
 //     fetched in a single query.
-//     There's no media status filter here on purpose — whoever asked for the anime by hand wants it
-//     tracked while it's NOT_YET_RELEASED too, which is half the point of the feature.
+//     There's no media status filter here on purpose — the user asked for this anime by hand. A
+//     NOT_YET_RELEASED one still gets here through the CLI/API add by media id, older records, or a
+//     title AniList moves back; the search screen just stopped offering them (decisions/050).
 func appendStandaloneAnimes(fileManager FileManagerInterface, merged []anilist.MediaList, standaloneIDs []int, excludedLists []string) []anilist.MediaList {
 	if len(standaloneIDs) == 0 {
 		return merged

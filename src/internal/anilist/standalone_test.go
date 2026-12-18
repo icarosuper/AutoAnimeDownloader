@@ -19,7 +19,7 @@ func TestSearchMedia_MapsResults(t *testing.T) {
 		 "seasonYear":2009,"episodes":64,"coverImage":{"large":"","medium":"fma.jpg"}}
 	]}}}`)()
 
-	results, err := SearchMedia("one", false)
+	results, err := SearchMedia("one")
 	if err != nil {
 		t.Fatalf("SearchMedia: %v", err)
 	}
@@ -59,18 +59,11 @@ func TestSearchMedia_UnreleasedFilterIsServerSide(t *testing.T) {
 		}, nil
 	})()
 
-	if _, err := SearchMedia("one", false); err != nil {
+	if _, err := SearchMedia("one"); err != nil {
 		t.Fatalf("SearchMedia: %v", err)
 	}
 	if !strings.Contains(sent, "status_not: NOT_YET_RELEASED") {
-		t.Fatalf("the default needs to hide unreleased in the query, got: %s", sent)
-	}
-
-	if _, err := SearchMedia("one", true); err != nil {
-		t.Fatalf("SearchMedia: %v", err)
-	}
-	if strings.Contains(sent, "status_not") {
-		t.Fatalf("with includeUnreleased the argument can't exist, got: %s", sent)
+		t.Fatalf("the search needs to hide unreleased in the query, got: %s", sent)
 	}
 }
 
@@ -272,26 +265,18 @@ func TestGetMediaByIDs_ChunksAtPageSize(t *testing.T) {
 }
 
 // TestSearchMedia_CachesWithinTTL: the screen searches on submit, so the same key repeats —
-// user redoing the search, unreleased toggle going back and forth, another tab with the same
-// term. Case-insensitive because AniList's search is too.
+// user redoing the search, another tab with the same term. Case-insensitive because AniList's search is too.
 func TestSearchMedia_CachesWithinTTL(t *testing.T) {
 	calls := 0
 	defer mockList(&calls, `{"data":{"Page":{"media":[{"id":21,"title":{"romaji":"One Piece"}}]}}}`)()
 
 	for _, term := range []string{"one piece", "one piece", "One Piece", "ONE PIECE"} {
-		if _, err := SearchMedia(term, false); err != nil {
+		if _, err := SearchMedia(term); err != nil {
 			t.Fatalf("SearchMedia(%q): %v", term, err)
 		}
 	}
 	if calls != 1 {
 		t.Fatalf("want 1 request for the same term in any case, got %d", calls)
-	}
-
-	if _, err := SearchMedia("one piece", true); err != nil {
-		t.Fatalf("SearchMedia with includeUnreleased: %v", err)
-	}
-	if calls != 2 {
-		t.Fatalf("includeUnreleased is part of the key: want 2 requests, got %d", calls)
 	}
 }
 
@@ -304,13 +289,13 @@ func TestSearchMedia_CachedSliceIsNotShared(t *testing.T) {
 		{"id":22,"title":{"romaji":"B"}}
 	]}}}`)()
 
-	first, err := SearchMedia("one", false)
+	first, err := SearchMedia("one")
 	if err != nil {
 		t.Fatalf("first fetch: %v", err)
 	}
 	first[0].Id = 999
 
-	second, err := SearchMedia("one", false)
+	second, err := SearchMedia("one")
 	if err != nil {
 		t.Fatalf("second fetch: %v", err)
 	}
@@ -327,15 +312,15 @@ func TestSearchMedia_ServesStaleWhenRefused(t *testing.T) {
 			map[string]string{"X-RateLimit-Remaining": "29"}), nil
 	})()
 
-	if _, err := SearchMedia("one piece", false); err != nil {
+	if _, err := SearchMedia("one piece"); err != nil {
 		t.Fatalf("first fetch: %v", err)
 	}
 
 	// Expire the cache and sink the budget: the next call is refused by the gate.
-	searchCache.set(searchCacheKey("one piece", false), []MediaSearchResult{{Id: 21}}, -time.Second)
+	searchCache.set(searchCacheKey("one piece"), []MediaSearchResult{{Id: 21}}, -time.Second)
 	budget.Store(&budgetReading{remaining: 1, at: time.Now()})
 
-	results, err := SearchMedia("one piece", false)
+	results, err := SearchMedia("one piece")
 	if err != nil {
 		t.Fatalf("want the expired cache, got error: %v", err)
 	}
@@ -351,7 +336,7 @@ func TestSearchMedia_FlushesWhenFull(t *testing.T) {
 	defer mockList(&calls, `{"data":{"Page":{"media":[]}}}`)()
 
 	for i := range searchCacheMaxEntries {
-		if _, err := SearchMedia("term"+strconv.Itoa(i), false); err != nil {
+		if _, err := SearchMedia("term" + strconv.Itoa(i)); err != nil {
 			t.Fatalf("search %d: %v", i, err)
 		}
 	}
@@ -359,7 +344,7 @@ func TestSearchMedia_FlushesWhenFull(t *testing.T) {
 		t.Fatalf("want the cache full at %d, got %d", searchCacheMaxEntries, searchCache.size())
 	}
 
-	if _, err := SearchMedia("overflow", false); err != nil {
+	if _, err := SearchMedia("overflow"); err != nil {
 		t.Fatalf("search that overflows the cap: %v", err)
 	}
 	if searchCache.size() != 1 {

@@ -93,7 +93,6 @@ autoanimedownloader animes --account alice
 autoanimedownloader animes --account anilist:alice --account mal:bob --unwatched
 autoanimedownloader animes --name frieren --type airing --sort name
 autoanimedownloader animes search "frieren"
-autoanimedownloader animes search "foo" --unreleased
 autoanimedownloader animes candidates 154587
 autoanimedownloader animes candidates 154587 --query "frieren s01"
 autoanimedownloader animes candidate 154587 1790123

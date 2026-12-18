@@ -230,7 +230,7 @@ describe('AddAnime — first search', () => {
     expect(screen.getByRole('button', { name: /^add$|^adicionar$/i })).toBeEnabled()
   })
 
-  it.each(['RELEASING', 'NOT_YET_RELEASED'])(
+  it.each(['RELEASING'])(
     '%s skips the candidates search and adds without magnet',
     async (status) => {
       searchAniList.mockResolvedValue([result('', 21, status)])
@@ -281,22 +281,6 @@ describe('AddAnime — AniList link', () => {
   })
 })
 
-describe('AddAnime — unreleased', () => {
-  it('hides the unreleased ones by default and redoes the search when the toggle turns on', async () => {
-    searchAniList.mockResolvedValue([result('')])
-    render(AddAnime)
-    await search()
-
-    expect(searchAniList).toHaveBeenLastCalledWith('one piece', false, expect.anything())
-
-    await fireEvent.click(screen.getByRole('switch'))
-
-    await waitFor(() =>
-      expect(searchAniList).toHaveBeenLastCalledWith('one piece', true, expect.anything()),
-    )
-  })
-})
-
 // AniList's limit is 30 req/min and the search is disposable: one request per keystroke made a slow
 // typist burn their own bucket and see the next search refused.
 describe('AddAnime — AniList budget', () => {
@@ -322,7 +306,7 @@ describe('AddAnime — AniList budget', () => {
     await fireEvent.input(input, { target: { value: 'one piece' } })
     await fireEvent.submit(input.closest('form') as HTMLFormElement)
 
-    await waitFor(() => expect(searchAniList).toHaveBeenCalledWith('one piece', false, expect.anything()))
+    await waitFor(() => expect(searchAniList).toHaveBeenCalledWith('one piece', expect.anything()))
   })
 
   it('keeps the button disabled below 3 characters', async () => {

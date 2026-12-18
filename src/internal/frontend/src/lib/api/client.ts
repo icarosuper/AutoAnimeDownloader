@@ -612,15 +612,11 @@ export async function deleteTorrent(
  */
 export async function searchAniList(
   q: string,
-  includeUnreleased = false,
   signal?: AbortSignal,
 ): Promise<AniListSearchResult[]> {
-  // The parameter only travels when it's true: the backend already assumes false, and sending
-  // `=false` on every search only bloats the log URL.
-  const unreleased = includeUnreleased ? '&include_unreleased=true' : ''
   return apiRequest<AniListSearchResult[]>(
     'GET',
-    `/anilist/search?q=${encodeURIComponent(q)}${unreleased}`,
+    `/anilist/search?q=${encodeURIComponent(q)}`,
     null,
     { silent: true, signal },
   )
