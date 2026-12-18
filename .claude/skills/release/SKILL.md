@@ -115,7 +115,7 @@ the `.sha256` assets and regenerates `.SRCINFO` (needs `makepkg`). The source UR
 interpolate `pkgver`. The diff must touch only those lines.
 
 No separate question here — the yes to pushing `master` and the tag covers the AUR bump. Commit
-and push (the `guard-git-push.sh` hook still shows a permission prompt on the `git push`):
+and push:
 
 ```bash
 cd "$AAD_PARENT/aad-bin"

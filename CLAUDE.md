@@ -33,7 +33,7 @@ fork — the work ends in a pull request, and these rules override the ones belo
 
 ## Important — After Any Change
 
-1. **Run tests**: `go test ./...` — the Stop hook in `.claude/settings.json` also runs `go vet` + `go test` when Go, docs or golden-set files changed and sends a failure back to you; `.claude/hooks/` also asks before `git push` and flags Portuguese you just wrote
+1. **Run tests**: `go test ./...` — the Stop hook in `.claude/settings.json` also runs `go vet` + `go test` when Go, docs or golden-set files changed and sends a failure back to you; `.claude/hooks/` also flags Portuguese you just wrote
 2. **Update docs**: if you changed endpoints, config fields, env vars, patterns, or added/removed files → update the relevant doc in `docs/agents/`; if you introduced a non-obvious or unusual pattern → add a file to `docs/agents/decisions/`
    - `architecture.md` documents only what **the code can't answer by itself** — never a symbol list; its opening note says what belongs there
    - Before proposing a commit that changes Go or frontend code, run the `decision-checker` subagent
@@ -43,7 +43,7 @@ fork — the work ends in a pull request, and these rules override the ones belo
    - New decision → use the [record-decision](.claude/skills/record-decision/SKILL.md) skill (next number, file, format, regenerated index). One decision per file, `docs/agents/decisions/NNN-<slug>.md`; the filename never changes once created, even when the title does. Cite it as `decisions/043` in code comments and as a link to the file in docs: `[decisions/043](decisions/043-an-animes-identity-is-mediaid-status-is-a-per.md)` from `docs/agents/`
 3. **CLI parity**: a new API endpoint, or a web-app action that hits the API, ships with its CLI command in the **same change** (client method, nested command, `--help`, `docs/guides/cli.md`). Checklist in [conventions.md](docs/agents/conventions.md). Frontend-only work (layout, i18n, presets that live in the frontend, WebSocket) does not. A new `config.json` field is already settable through `config set`.
 4. **Seeing it in the browser**: to check a change in the running app, use `make sandbox` (scratch data dir, mock AniList/Nyaa, port 8092) — never a plain `go run ./src/cmd/daemon`, which uses the user's real `~/.autoAnimeDownloader`. Details in [testing.md](docs/agents/testing.md#seeing-the-real-app)
-5. **NEVER PUSH WITHOUT PERMISSION**: committing doesn't need permission, pushing always does — ask and wait for an explicit yes (the `guard-git-push.sh` hook also prompts on every `git push`)
+5. **NEVER PUSH WITHOUT PERMISSION**: committing doesn't need permission, pushing always does — ask and wait for an explicit yes. Nothing else stops a push: no hook prompts, so this rule is the guard
 
 ## Important — Everything in English
 
