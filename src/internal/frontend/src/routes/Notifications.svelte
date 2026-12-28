@@ -87,7 +87,8 @@
     apprise:  { name: 'Apprise',  url: 'http://YOUR_APPRISE_URL/notify/CHANGE_TAG',                    method: 'POST', headers: { 'Content-Type': 'application/json' },               body: '{"title":"{{title}}","body":"{{message}}","format":"markdown"}',                                                                                                             events: [...MESSAGE_PRESET_EVENTS] },
     // Not notifications: they trigger a library scan. Only on download_completed and episode_deleted —
     // there is nothing to scan when the episode was only detected or the download failed.
-    jellyfin: { name: 'Jellyfin', url: 'http://YOUR_JELLYFIN_URL/Library/Refresh',                     method: 'POST', headers: { 'X-Emby-Token': 'CHANGE_API_KEY' },                  body: '',                                                                                                                                                      events: ['download_completed', 'episode_deleted'] },
+    // Jellyfin: not X-Emby-Token — Jellyfin 12 ships with legacy authorization off and answers it 401.
+    jellyfin: { name: 'Jellyfin', url: 'http://YOUR_JELLYFIN_URL/Library/Refresh',                     method: 'POST', headers: { Authorization: 'MediaBrowser Token="CHANGE_API_KEY"' }, body: '',                                                                                                                                                      events: ['download_completed', 'episode_deleted'] },
     plex:     { name: 'Plex',     url: 'http://YOUR_PLEX_URL/library/sections/CHANGE_ID/refresh?X-Plex-Token=CHANGE_TOKEN', method: 'GET', headers: {},                                 body: '',                                                                                                                                                      events: ['download_completed', 'episode_deleted'] },
   };
 

@@ -58,6 +58,17 @@ describe('Notifications — header editor', () => {
     expect((await savedWebhooks())[0].headers).toEqual({ 'X-Emby-Token': 'real-key' })
   })
 
+  // Jellyfin 12 answers 401 to X-Emby-Token (legacy authorization is off by default).
+  it('the Jellyfin preset sends the key in the Authorization header', async () => {
+    await renderWith()
+    await fireEvent.click(btn(ADD))
+    await fireEvent.click(btn(/^Jellyfin$/))
+    await fireEvent.click(btn(CONFIRM))
+    await fireEvent.click(btn(SAVE))
+
+    expect((await savedWebhooks())[0].headers).toEqual({ Authorization: 'MediaBrowser Token="CHANGE_API_KEY"' })
+  })
+
   it('discards the blank row instead of saving a nameless header', async () => {
     await renderWith()
     await fireEvent.click(btn(ADD))
