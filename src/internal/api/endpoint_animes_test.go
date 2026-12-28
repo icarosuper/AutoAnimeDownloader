@@ -782,6 +782,32 @@ func TestHandleAnimes(t *testing.T) {
 	})
 }
 
+func TestHandleAnimes_CountsManualEpisodes(t *testing.T) {
+	defer mockAniListEmpty()()
+	server := &Server{State: daemon.NewState(), FileManager: &mockFileManager{episodes: []files.EpisodeStruct{
+		{AnimeID: 1, AnimeName: "Mixed", EpisodeNumber: 1, ManuallyManaged: true, DownloadDate: time.Now()},
+		{AnimeID: 1, AnimeName: "Mixed", EpisodeNumber: 2, DownloadDate: time.Now()},
+		{AnimeID: 1, AnimeName: "Mixed", EpisodeNumber: 3, ManuallyManaged: true, DownloadDate: time.Now()},
+		{AnimeID: 2, AnimeName: "Automatic", EpisodeNumber: 1, DownloadDate: time.Now()},
+	}}}
+	w := httptest.NewRecorder()
+	handleAnimes(server)(w, httptest.NewRequest(http.MethodGet, "/api/v1/animes", nil))
+
+	var resp struct {
+		Data []AnimeInfo `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int{}
+	for _, a := range resp.Data {
+		got[a.Name] = a.EpisodesManual
+	}
+	if len(got) != 2 || got["Mixed"] != 2 || got["Automatic"] != 0 {
+		t.Errorf("episodes_manual = %v, want Mixed 2 and Automatic 0", got)
+	}
+}
+
 func TestCountPendingEpisodes(t *testing.T) {
 	tests := []struct {
 		name       string

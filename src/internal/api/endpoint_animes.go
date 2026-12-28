@@ -40,6 +40,11 @@ type AnimeInfo struct {
 	// MyAnimeList list. It's ORIGIN, not download state — that's why the screen shows it in its own
 	// chip next to the derived chip, never inside it.
 	IsStandalone bool `json:"is_standalone,omitempty"`
+	// EpisodesManual counts the saved episodes marked ManuallyManaged, which no automatic cleanup
+	// deletes. Not the same as IsStandalone: that is where the anime comes from, this is a lock on
+	// each episode. A lock the user set outlives the anime leaving the standalone file or every list;
+	// a picker record's ends when a list adopts the anime (decisions/139).
+	EpisodesManual int `json:"episodes_manual,omitempty" example:"4"`
 	// NextAiringAt is the unix timestamp of the next episode's premiere, 0 when none is scheduled
 	// (finished/cancelled anime). It's the TIMESTAMP on purpose, not AniList's timeUntilAiring: the
 	// front counts down on its own, so the number doesn't freeze along with a cached response.
@@ -212,6 +217,9 @@ func handleAnimes(server *Server) http.HandlerFunc {
 					LatestEpisodeNumber: episode.EpisodeNumber,
 					LastDownloadDate:    episode.DownloadDate.Format(time.RFC3339),
 				}
+			}
+			if episode.ManuallyManaged {
+				animeMap[key].EpisodesManual++
 			}
 		}
 

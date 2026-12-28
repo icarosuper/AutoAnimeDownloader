@@ -255,6 +255,11 @@ export interface AnimeInfo {
   /** Tracked by the standalone file, not by an AniList or MyAnimeList list. Origin, not state. */
   is_standalone?: boolean
   /**
+   * Saved episodes marked manual, which no automatic cleanup deletes; absent when there are none.
+   * A lock on the episodes, not the anime's origin: an anime on a list can have them.
+   */
+  episodes_manual?: number
+  /**
    * Unix timestamp (seconds) of the next episode's premiere; absent when no episode is scheduled.
    * It's a timestamp, not a ready countdown, so the countdown doesn't freeze with a cached response
    * — whoever renders counts down on the client.

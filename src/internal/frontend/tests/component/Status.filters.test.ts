@@ -299,3 +299,43 @@ describe('Status — user filter', () => {
     expect(screen.queryByText(/couldn't load the list|não foi possível carregar a lista/i)).toBeNull()
   })
 })
+
+describe('Status — manual filter', () => {
+  beforeEach(() => {
+    window.location.hash = '#/status'
+  })
+
+  const alice = { source: 'anilist' as const, username: 'alice', episodes_watched: 1, episodes_pending: 0 }
+  const animes = [
+    anime({ anime_id: 1, name: 'Tracked Show', accounts: [alice] }),
+    anime({ anime_id: 2, name: 'Dropped Show', episodes_manual: 12 }),
+  ]
+  const manualButton = () => screen.getByRole('button', { name: /^(manual|manuais) \d+$/i })
+
+  it('shows the chip without the filter, only on animes with manual episodes', async () => {
+    await renderStatus(animes)
+    // Table row and mobile card are both in the DOM.
+    expect(screen.getAllByText('Manual · 12')).toHaveLength(2)
+    expect(screen.getAllByText(/^Manual · /)).toHaveLength(2)
+  })
+
+  it('keeps only animes with manual episodes and writes the URL', async () => {
+    await renderStatus(animes)
+    await fireEvent.click(manualButton())
+    await tick()
+    expect(manualButton().getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByText('Tracked Show')).toBeNull()
+    expect(screen.getAllByText('Dropped Show').length).toBeGreaterThan(0)
+    expect(window.location.hash).toContain('manual=1')
+  })
+
+  it('finds an anime the picked user does not track, and counts it before it is on', async () => {
+    window.location.hash = '#/status?account=anilist%3Aalice'
+    await renderStatus(animes, { anilist_usernames: ['alice', 'bob'] })
+    expect(screen.queryByText('Dropped Show')).toBeNull()
+    expect(manualButton().textContent).toMatch(/1/)
+    await fireEvent.click(manualButton())
+    await tick()
+    expect(screen.getAllByText('Dropped Show').length).toBeGreaterThan(0)
+  })
+})

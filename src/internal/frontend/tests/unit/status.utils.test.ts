@@ -164,6 +164,11 @@ describe('filterAnimes', () => {
     ])
   })
 
+  it('manual keeps only animes with manual episodes', () => {
+    const animes = [makeAnime({ name: 'Locked', episodes_manual: 4 }), makeAnime({ name: 'Free' })]
+    expect(filterAnimes(animes, '', { manual: true }).map(a => a.name)).toEqual(['Locked'])
+  })
+
   it('counts a type bucket under the current search and unwatched', () => {
     const animes = [
       makeAnime({ name: 'Beta done', media_status: 'FINISHED', episodes_watched: 12, episodes_released: 12 }),
@@ -198,8 +203,8 @@ describe('encodeStatusView / decodeStatusView', () => {
   })
 
   it('round-trips type, unwatched and search', () => {
-    const view = { q: 'beta', unwatched: true, type: 'airing' as const, accounts: [] }
-    expect(encodeStatusView(view)).toBe('q=beta&unwatched=1&type=airing')
+    const view = { q: 'beta', unwatched: true, manual: true, type: 'airing' as const, accounts: [] }
+    expect(encodeStatusView(view)).toBe('q=beta&unwatched=1&manual=1&type=airing')
     expect(decodeStatusView(encodeStatusView(view))).toEqual(view)
   })
 
@@ -255,6 +260,16 @@ describe('scopeToAccounts', () => {
     const [got] = scopeToAccounts([shared], [accountKey('anilist', 'a'), accountKey('mal', 'c')])
     expect(got.episodes_watched).toBe(5)
     expect(got.episodes_pending).toBe(5)
+  })
+
+  it('keepManual keeps an anime with manual episodes no selected account tracks', () => {
+    const dropped = makeAnime({ anime_id: 4, episodes_manual: 12, episodes_watched: 2 })
+    const manualShared = { ...shared, episodes_manual: 1 }
+    const list = [manualShared, onlyB, dropped]
+    const a = [accountKey('anilist', 'a')]
+    expect(scopeToAccounts(list, a).map(x => x.anime_id)).toEqual([1])
+    const got = scopeToAccounts(list, a, true)
+    expect(got.map(x => [x.anime_id, x.episodes_watched])).toEqual([[1, 8], [4, 2]])
   })
 
   it('tells the same username apart by source', () => {
@@ -411,14 +426,14 @@ describe('accountCounts', () => {
   const animes = [
     { ...base, anime_id: 1, name: 'Shared', accounts: [acc('alice', 12, 0), acc('bob', 2, 10)] },
     { ...base, anime_id: 2, name: 'Bob only', accounts: [acc('bob', 1, 11)] },
-    { ...base, anime_id: 3, name: 'Nobody' },
+    { ...base, anime_id: 3, name: 'Nobody', episodes_manual: 2 },
   ]
 
   it('matches scoping to each account alone', () => {
-    for (const opts of [{}, { unwatched: true }]) {
+    for (const opts of [{}, { unwatched: true }, { manual: true }]) {
       const counts = accountCounts(animes, ['anilist:alice', 'anilist:bob'], '', opts)
       for (const key of ['anilist:alice', 'anilist:bob']) {
-        expect(counts[key]).toBe(filterAnimes(scopeToAccounts(animes, [key]), '', opts).length)
+        expect(counts[key]).toBe(filterAnimes(scopeToAccounts(animes, [key], 'manual' in opts), '', opts).length)
       }
     }
     expect(accountCounts(animes, ['anilist:alice', 'anilist:bob'], '', { unwatched: true })).toEqual({

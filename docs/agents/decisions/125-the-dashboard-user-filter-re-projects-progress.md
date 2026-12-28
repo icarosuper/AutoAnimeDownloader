@@ -56,6 +56,9 @@ an `ActionMenu` in `multiple` mode on every width, whatever the number of accoun
 chips were tried and took too much of the toolbar). The selection lives in the URL as repeated
 `account=<source>:<username>`.
 
+**Exception:** the Manual filter keeps an anime no picked account tracks
+([#141](141-the-manual-filter-shows-manual-episodes-whatever.md)).
+
 **Don't "fix" by:**
 - Filtering by membership only: "Unwatched" would answer for an account the user didn't pick.
 - Replacing the top-level pair with one account's progress on the server, or adding `?account=`:

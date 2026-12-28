@@ -259,3 +259,28 @@ func TestSortByNameCollates(t *testing.T) {
 		t.Errorf("got %q, want apple,Émile,Fate", got)
 	}
 }
+
+func TestAnimesManualFilterIgnoresAccount(t *testing.T) {
+	animes := []api.AnimeInfo{
+		{Name: "Tracked", EpisodesManual: 1, EpisodesWatched: 2, LastDownloadDate: "2026-11-03T00:00:00Z",
+			Accounts: []api.AnimeAccount{acc("anilist", "alice", 10, 0), acc("anilist", "bob", 2, 8)}},
+		{Name: "Dropped", EpisodesManual: 12, EpisodesWatched: 2, LastDownloadDate: "2026-11-02T00:00:00Z"},
+		{Name: "Automatic", LastDownloadDate: "2026-11-01T00:00:00Z",
+			Accounts: []api.AnimeAccount{acc("anilist", "alice", 1, 0)}},
+	}
+	srv := fakeAnimesDaemon(t, []string{"alice", "bob"}, nil, animes)
+
+	if got := runAnimesJSON(t, srv, "--manual"); names(got) != "Tracked,Dropped" {
+		t.Errorf("--manual: got %q", names(got))
+	}
+	got := runAnimesJSON(t, srv, "--manual", "--account", "alice")
+	if names(got) != "Tracked,Dropped" {
+		t.Fatalf("--manual --account alice: got %q, want the untracked one too", names(got))
+	}
+	if got[0].EpisodesWatched != 10 || got[1].EpisodesWatched != 2 {
+		t.Errorf("progress: got %d and %d, want alice's 10 and the combined 2", got[0].EpisodesWatched, got[1].EpisodesWatched)
+	}
+	if got := runAnimesJSON(t, srv, "--account", "alice"); names(got) != "Tracked,Automatic" {
+		t.Errorf("--account alice: got %q, want only what alice tracks", names(got))
+	}
+}

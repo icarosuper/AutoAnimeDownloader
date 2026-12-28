@@ -24,6 +24,7 @@ func animesCommand() *cli.Command {
 			&cli.StringSliceFlag{Name: "account", Usage: "Only this account's animes: `USER` or SOURCE:USER (anilist:alice, mal:alice); repeat for several"},
 			&cli.StringFlag{Name: "name", Usage: "Only animes whose title (any of them: English, romaji, native, synonyms) contains `TEXT`"},
 			&cli.BoolFlag{Name: "unwatched", Usage: "Hide animes whose released episodes are all watched (one with none released yet stays)"},
+			&cli.BoolFlag{Name: "manual", Usage: "Only animes with manual episodes, which no automatic cleanup deletes; --account does not hide them"},
 			&cli.StringFlag{Name: "type", Value: "all", Usage: "One of: " + strings.Join(animeTypes, ", ")},
 			&cli.StringFlag{Name: "sort", Value: "last-download", Usage: "One of: name (A-Z), watched, last-download (both most first)"},
 			&cli.BoolFlag{Name: "reverse", Usage: "Reverse the sort order"},
@@ -154,6 +155,7 @@ func handleAnimes(c *cli.Context) error {
 	view := animesView{
 		name:      c.String("name"),
 		unwatched: c.Bool("unwatched"),
+		manual:    c.Bool("manual"),
 		typ:       c.String("type"),
 		reverse:   c.Bool("reverse"),
 	}
@@ -199,7 +201,7 @@ func handleAnimes(c *cli.Context) error {
 		fmt.Fprintf(os.Stderr, "Warning: the list of %s could not be fetched; its animes with nothing downloaded are missing\n",
 			strings.Join(failed, ", "))
 	}
-	animes = filterAnimes(scopeToAccounts(animes, view.accounts), view)
+	animes = filterAnimes(scopeToAccounts(animes, view.accounts, view.manual), view)
 	sortAnimes(animes, view.sortKey, view.reverse)
 	return printValue(animes, "No animes found")
 }

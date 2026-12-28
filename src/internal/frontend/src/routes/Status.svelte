@@ -7,7 +7,7 @@
   // with the Downloads screen, which exists precisely for that.
   import { onMount, onDestroy } from "svelte";
   import { querystring, replace } from "svelte-spa-router";
-  import { ChevronDown, ChevronRight, Eye, Search, User, X } from "@lucide/svelte";
+  import { ChevronDown, ChevronRight, Eye, Lock, Search, User, X } from "@lucide/svelte";
   import {
     getStatus,
     getAnimes,
@@ -108,6 +108,8 @@
     emptyDesc: m.status_empty_desc(),
     goToConfig: m.status_go_to_config(),
     filterUnwatched: m.status_filter_unwatched(),
+    filterManual: m.status_filter_manual(),
+    filterManualHint: m.chip_manual_hint(),
     filterAll: m.status_filter_all(),
     filterAiring: m.status_filter_airing(),
     filterFinished: m.status_filter_finished(),
@@ -158,6 +160,7 @@
   let actionLoading = false;
   let search = "";
   let filterUnwatched = false;
+  let filterManual = false;
   let typeFilter: AnimeTypeFilter = "all";
   // Account keys from the URL/clicks. May hold an account the config no longer has — the
   // filtering reads `activeAccounts`, never this directly.
@@ -230,24 +233,30 @@
 
   // Everything below reads `scopedAnimes`: the user filter also re-projects watched/pending onto
   // the selected accounts, so every count, chip and the "Unwatched" toggle answer for them.
-  $: scopedAnimes = scopeToAccounts(animes, activeAccounts);
-  $: filteredAnimes = filterAnimes(scopedAnimes, search, { unwatched: filterUnwatched, type: typeFilter });
+  $: scopedAnimes = scopeToAccounts(animes, activeAccounts, filterManual);
+  $: filteredAnimes = filterAnimes(scopedAnimes, search, { unwatched: filterUnwatched, manual: filterManual, type: typeFilter });
   $: sortedAnimes = sortAnimes(filteredAnimes, sortKey, sortDir);
 
   $: typeCounts = {
-    all: filterAnimes(scopedAnimes, search, { unwatched: filterUnwatched, type: "all" }).length,
-    airing: filterAnimes(scopedAnimes, search, { unwatched: filterUnwatched, type: "airing" }).length,
-    finished: filterAnimes(scopedAnimes, search, { unwatched: filterUnwatched, type: "finished" }).length,
-    standalone: filterAnimes(scopedAnimes, search, { unwatched: filterUnwatched, type: "standalone" }).length,
-    blacklisted: filterAnimes(scopedAnimes, search, { unwatched: filterUnwatched, type: "blacklisted" }).length,
+    all: filterAnimes(scopedAnimes, search, { unwatched: filterUnwatched, manual: filterManual, type: "all" }).length,
+    airing: filterAnimes(scopedAnimes, search, { unwatched: filterUnwatched, manual: filterManual, type: "airing" }).length,
+    finished: filterAnimes(scopedAnimes, search, { unwatched: filterUnwatched, manual: filterManual, type: "finished" }).length,
+    standalone: filterAnimes(scopedAnimes, search, { unwatched: filterUnwatched, manual: filterManual, type: "standalone" }).length,
+    blacklisted: filterAnimes(scopedAnimes, search, { unwatched: filterUnwatched, manual: filterManual, type: "blacklisted" }).length,
   };
-  $: unwatchedCount = filterAnimes(scopedAnimes, search, { unwatched: true, type: typeFilter }).length;
+  $: unwatchedCount = filterAnimes(scopedAnimes, search, { unwatched: true, manual: filterManual, type: typeFilter }).length;
+  // Its own scope, not `scopedAnimes`: what turning the toggle on would show, account pick or not.
+  $: manualCount = filterAnimes(scopeToAccounts(animes, activeAccounts, true), search, {
+    unwatched: filterUnwatched,
+    manual: true,
+    type: typeFilter,
+  }).length;
   // Each account's count is what selecting ONLY it would show, like the type segments.
   $: accountCountsByKey = accountCounts(
     animes,
     accountOptions.map((opt) => opt.key),
     search,
-    { unwatched: filterUnwatched, type: typeFilter },
+    { unwatched: filterUnwatched, manual: filterManual, type: typeFilter },
   );
   $: accountItems = accountOptions.map((opt) => ({
     ...opt,
@@ -265,7 +274,7 @@
     if (picked.length === 1) return picked[0].label;
     return $locale && m.status_filter_accounts_more({ first: picked[0].label, more: picked.length - 1 });
   })();
-  $: filtersActive = search !== "" || filterUnwatched || typeFilter !== "all" || activeAccounts.length > 0;
+  $: filtersActive = search !== "" || filterUnwatched || filterManual || typeFilter !== "all" || activeAccounts.length > 0;
 
   $: typeOptions = (
     [
@@ -284,12 +293,13 @@
   }));
 
   function currentView(): StatusViewState {
-    return { q: search, unwatched: filterUnwatched, type: typeFilter, accounts: selectedAccounts };
+    return { q: search, unwatched: filterUnwatched, manual: filterManual, type: typeFilter, accounts: selectedAccounts };
   }
 
   function applyView(view: StatusViewState) {
     search = view.q;
     filterUnwatched = view.unwatched;
+    filterManual = view.manual;
     typeFilter = view.type;
     selectedAccounts = view.accounts;
     dropUnknownAccounts();
@@ -302,7 +312,7 @@
   }
 
   function clearFilters() {
-    applyView({ q: "", unwatched: false, type: "all", accounts: [] });
+    applyView({ q: "", unwatched: false, manual: false, type: "all", accounts: [] });
   }
 
   function toggleAccount(key: string) {
@@ -330,6 +340,7 @@
   $: if (viewReady) {
     search;
     filterUnwatched;
+    filterManual;
     typeFilter;
     selectedAccounts;
     const qs = encodeStatusView(currentView());
@@ -1134,6 +1145,20 @@
               <span class="font-mono text-[12px] opacity-70">{unwatchedCount}</span>
             </button>
 
+            <button
+              type="button"
+              class="inline-flex shrink-0 items-center gap-1.5 rounded-pill border px-3 py-1.5 text-caption font-semibold transition-colors {filterManual
+                ? 'border-accent-tint/28 bg-accent-tint/12 text-accent'
+                : 'border-neutral/45 bg-control text-body hover:border-neutral/70 hover:text-heading'}"
+              aria-pressed={filterManual}
+              title={(T && T.filterManualHint) || undefined}
+              on:click={() => (filterManual = !filterManual)}
+            >
+              <Lock size={14} strokeWidth={2} />
+              {T && T.filterManual}
+              <span class="font-mono text-[12px] opacity-70">{manualCount}</span>
+            </button>
+
             <div
               class="hidden shrink-0 overflow-hidden rounded-pill border border-neutral/45 lg:inline-flex"
               role="radiogroup"
@@ -1308,6 +1333,13 @@
                 {#if row.anime.is_standalone}
                   <Chip variant="neutral">{$locale && m.chip_standalone()}</Chip>
                 {/if}
+                <!-- A lock on the files, not a state: an anime dropped on every list still reads
+                     "Up to date" while these episodes stay on disk forever. -->
+                {#if row.anime.episodes_manual}
+                  <span title={$locale && m.chip_manual_hint()}>
+                    <Chip variant="neutral">{$locale && m.chip_manual({ count: row.anime.episodes_manual })}</Chip>
+                  </span>
+                {/if}
               </span>
               <TripleProgressBar
                 watched={row.breakdown.watched}
@@ -1347,6 +1379,11 @@
                     <Chip variant={row.chip.variant} dimmed={row.chip.dimmed}>{row.chipText}</Chip>
                     {#if row.anime.is_standalone}
                       <Chip variant="neutral">{$locale && m.chip_standalone()}</Chip>
+                    {/if}
+                    {#if row.anime.episodes_manual}
+                      <span title={$locale && m.chip_manual_hint()}>
+                        <Chip variant="neutral">{$locale && m.chip_manual({ count: row.anime.episodes_manual })}</Chip>
+                      </span>
                     {/if}
                   </div>
                   <div class="mt-2">

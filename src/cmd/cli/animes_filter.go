@@ -24,6 +24,7 @@ type animesView struct {
 	accounts  []string // resolved account keys, "<source>:<username>"; empty = no user filter
 	name      string
 	unwatched bool
+	manual    bool
 	typ       string
 	sortKey   string
 	reverse   bool
@@ -88,8 +89,10 @@ func resolveAccounts(values, configured []string) ([]string, error) {
 
 // scopeToAccounts keeps the animes at least one selected account tracks (OR) and re-projects
 // episodes_watched / episodes_pending onto THOSE accounts: the lowest progress, the highest
-// pending (decisions/125). An empty selection returns the list untouched.
-func scopeToAccounts(animes []api.AnimeInfo, selected []string) []api.AnimeInfo {
+// pending (decisions/125). An empty selection returns the list untouched. With keepManual an anime
+// with manual episodes stays even when no selected account tracks it, with its combined progress
+// (decisions/141).
+func scopeToAccounts(animes []api.AnimeInfo, selected []string, keepManual bool) []api.AnimeInfo {
 	if len(selected) == 0 {
 		return animes
 	}
@@ -108,7 +111,7 @@ func scopeToAccounts(animes []api.AnimeInfo, selected []string) []api.AnimeInfo 
 			a.EpisodesWatched = min(a.EpisodesWatched, acc.EpisodesWatched)
 			a.EpisodesPending = max(a.EpisodesPending, acc.EpisodesPending)
 		}
-		if found {
+		if found || keepManual && a.EpisodesManual > 0 {
 			scoped = append(scoped, a)
 		}
 	}
@@ -144,7 +147,7 @@ func matchesAnimeType(a api.AnimeInfo, typ string) bool {
 	}
 }
 
-// filterAnimes is the dashboard's search + "Unwatched" + type filter. The search matches ANY of
+// filterAnimes is the dashboard's search + "Unwatched" + "Manual" + type filter. The search matches ANY of
 // the anime's titles (alt_names carries romaji, kanji and synonyms).
 func filterAnimes(animes []api.AnimeInfo, v animesView) []api.AnimeInfo {
 	term := normalizeName(strings.TrimSpace(v.name))
@@ -156,6 +159,9 @@ func filterAnimes(animes []api.AnimeInfo, v animesView) []api.AnimeInfo {
 			continue
 		}
 		if v.unwatched && a.EpisodesWatched >= a.EpisodesReleased && a.EpisodesReleased > 0 {
+			continue
+		}
+		if v.manual && a.EpisodesManual == 0 {
 			continue
 		}
 		if !matchesAnimeType(a, v.typ) {

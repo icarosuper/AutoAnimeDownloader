@@ -7,12 +7,14 @@ export type AnimeTypeFilter = 'all' | 'airing' | 'finished' | 'standalone' | 'bl
 
 export type StatusFilterOptions = {
   unwatched?: boolean
+  manual?: boolean
   type?: AnimeTypeFilter
 }
 
 export type StatusViewState = {
   q: string
   unwatched: boolean
+  manual: boolean
   type: AnimeTypeFilter
   /** Selected account keys (`accountKey`); empty = every account, i.e. no user filter. */
   accounts: string[]
@@ -21,6 +23,7 @@ export type StatusViewState = {
 export const DEFAULT_STATUS_VIEW: StatusViewState = {
   q: '',
   unwatched: false,
+  manual: false,
   type: 'all',
   accounts: [],
 }
@@ -100,14 +103,21 @@ export function canonicalAccounts(selected: string[], configured: string[]): str
  * the progress bar, the "behind" chip and the sort would keep answering for the account furthest
  * behind, even an unselected one. Runs BEFORE filterAnimes, so every count downstream agrees.
  * An empty selection returns the list untouched (decisions/125).
+ *
+ * With `keepManual` (the "Manual" filter is on) an anime with manual episodes stays even when no
+ * selected account tracks it, with its combined progress: the ones worth finding are those that
+ * left every download status (decisions/141).
  */
-export function scopeToAccounts(animes: AnimeInfo[], selected: string[]): AnimeInfo[] {
+export function scopeToAccounts(animes: AnimeInfo[], selected: string[], keepManual = false): AnimeInfo[] {
   if (selected.length === 0) return animes
   const wanted = new Set(selected)
   const scoped: AnimeInfo[] = []
   for (const a of animes) {
     const mine = (a.accounts ?? []).filter(acc => wanted.has(accountKey(acc.source, acc.username)))
-    if (mine.length === 0) continue
+    if (mine.length === 0) {
+      if (keepManual && hasManualEpisodes(a)) scoped.push(a)
+      continue
+    }
     scoped.push({
       ...a,
       episodes_watched: Math.min(...mine.map(acc => acc.episodes_watched)),
@@ -115,6 +125,11 @@ export function scopeToAccounts(animes: AnimeInfo[], selected: string[]): AnimeI
     })
   }
   return scoped
+}
+
+/** At least one saved episode is locked as manual, out of reach of every automatic cleanup. */
+function hasManualEpisodes(a: AnimeInfo): boolean {
+  return (a.episodes_manual ?? 0) > 0
 }
 
 const TYPE_FILTERS: AnimeTypeFilter[] = ['all', 'airing', 'finished', 'standalone', 'blacklisted']
@@ -159,20 +174,22 @@ export function filterAnimes(
 function animeFilter(search: string, options: StatusFilterOptions): (a: AnimeInfo) => boolean {
   const term = normalizeName(search.trim())
   const unwatched = options.unwatched ?? false
+  const manual = options.manual ?? false
   const type = options.type ?? 'all'
   return a => {
     // Search by ANY of the anime's titles — the user may only know the romaji, the kanji or a
     // synonym, while the card shows English.
     if (term && ![a.name, ...(a.alt_names ?? [])].some(n => normalizeName(n).includes(term))) return false
     if (unwatched && a.episodes_watched >= a.episodes_released && a.episodes_released > 0) return false
+    if (manual && !hasManualEpisodes(a)) return false
     if (!matchesType(a, type)) return false
     return true
   }
 }
 
 /**
- * For each key, what `filterAnimes(scopeToAccounts(animes, [key]), search, options).length` would
- * be — the count the user filter shows next to each account — in one pass over the list instead
+ * For each key, what `filterAnimes(scopeToAccounts(animes, [key], options.manual), search,
+ * options).length` would be — the count the user filter shows next to each account — in one pass over the list instead
  * of one pass per account. Each anime is tested with its watched/pending projected onto that one
  * account, like scopeToAccounts does.
  */
@@ -192,6 +209,10 @@ export function accountCounts(
       seen.add(key)
       if (matches({ ...a, episodes_watched: acc.episodes_watched, episodes_pending: acc.episodes_pending })) counts[key]++
     }
+    // Under "Manual" the scope keeps the anime for every account, tracked by it or not.
+    if (options.manual && matches(a)) {
+      for (const key of keys) if (!seen.has(key)) counts[key]++
+    }
   }
   return counts
 }
@@ -200,6 +221,7 @@ export function encodeStatusView(v: StatusViewState): string {
   const params = new URLSearchParams()
   if (v.q.trim()) params.set('q', v.q)
   if (v.unwatched) params.set('unwatched', '1')
+  if (v.manual) params.set('manual', '1')
   if (v.type !== 'all') params.set('type', v.type)
   for (const key of v.accounts) params.append('account', key)
   return params.toString()
@@ -212,6 +234,7 @@ export function decodeStatusView(qs: string): StatusViewState {
   return {
     q: params.get('q') ?? '',
     unwatched: params.get('unwatched') === '1',
+    manual: params.get('manual') === '1',
     type,
     // Only the shape is checked here; whether the account is still configured is the screen's call.
     accounts: [...new Set(params.getAll('account').filter(k => ACCOUNT_KEY.test(k)))],
