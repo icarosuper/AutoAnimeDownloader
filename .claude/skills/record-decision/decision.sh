@@ -26,7 +26,7 @@ slug() {
 	printf '%s' "${s%-}"
 }
 
-entries() { find "$DIR" -maxdepth 1 -name '[0-9][0-9][0-9]-*.md' -printf '%f\n' | sort; }
+entries() { find "$DIR" -maxdepth 1 -name '[0-9][0-9][0-9]-*.md' | sed 's|.*/||' | sort; }
 num_of() { echo "$((10#${1:0:3}))"; }
 title_of() { head -1 "$DIR/$1" | sed -E 's/^# [0-9]+\. //'; }
 file_of() {
@@ -128,7 +128,7 @@ check)
 	exit "$bad"
 	;;
 *)
-	sed -n '2,/^set /{/^#/p}' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,/^set /{/^#/p;}' "$0" | sed 's/^# \{0,1\}//'
 	exit 2
 	;;
 esac
