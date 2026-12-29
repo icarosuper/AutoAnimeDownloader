@@ -796,11 +796,12 @@ the file by hand ([decisions/102](decisions/102-the-bug-report-has-no-backend-co
   tray with a non-empty `DISPLAY`. "Report a problem" opens `#/report` in the browser. The icon is
   `icon.ico` on Windows and `icon.png` elsewhere: systray loads the bytes as an ICO on Windows and
   decodes them as PNG on Linux, so neither file works on both. "Start with Windows" shows only on
-  Windows
+  Windows, and not in a `dev` build
 - **`autostart/`** — Windows start at login, through the `HKCU` Run key: on unless the user turned
   it off, and rewritten at every boot so an update under a new file name keeps working
   ([decisions/143](decisions/143-windows-start-at-login-is-opt-out-only-off-is.md)). The Windows
-  daemon is a GUI binary with no console
+  daemon is a GUI binary with no console, and opening it again while it runs only opens the web UI
+  ([decisions/145](decisions/145-a-second-windows-daemon-on-the-same-data-dir-opens.md))
   ([decisions/144](decisions/144-the-windows-daemon-is-a-gui-binary-the-log-file-is.md))
 - **`frontend/embed.go`** — `//go:embed dist/*`. `dist/` has to exist **before** `go build`, which
   is why the frontend always builds first

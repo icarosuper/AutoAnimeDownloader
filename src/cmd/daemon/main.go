@@ -211,6 +211,16 @@ func main() {
 	debugAnimeID := flag.Int("debug-anime", 0, "Run a one-shot debug pass for this AniList media ID and exit (no daemon, no downloads)")
 	flag.Parse()
 
+	// Before anything touches the data dir: a second daemon would take over the PID file and the
+	// login entry of the first, then die on the port.
+	if *debugAnimeID == 0 && alreadyRunning() {
+		fmt.Fprintln(os.Stderr, "AutoAnimeDownloader is already running; opening it in the browser")
+		if err := daemon.OpenBrowser(daemon.WebUIURL(getPort(), "")); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
+		return
+	}
+
 	if *debugAnimeID > 0 {
 		runDebugAnime(*debugAnimeID)
 		return

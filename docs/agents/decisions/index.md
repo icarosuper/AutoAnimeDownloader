@@ -155,3 +155,4 @@ do not edit by hand.
 - [**#141** — The Manual filter shows manual episodes whatever user is picked](141-the-manual-filter-shows-manual-episodes-whatever.md)
 - [**#143** — Windows start at login is opt-out: only "off" is stored, and the Run value is rewritten at every boot](143-windows-start-at-login-is-opt-out-only-off-is.md)
 - [**#144** — The Windows daemon is a GUI binary: the logger writes to every destination even when one fails, and it never spawns a console program](144-the-windows-daemon-is-a-gui-binary-the-log-file-is.md)
+- [**#145** — A second Windows daemon on the same data dir opens the web UI and exits, detected by a named mutex](145-a-second-windows-daemon-on-the-same-data-dir-opens.md)
