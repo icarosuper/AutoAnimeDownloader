@@ -119,6 +119,9 @@ func removePIDFile() error {
 }
 
 func shouldShowTray() bool {
+	if os.Getenv("AAD_DISABLE_TRAY") == "1" {
+		return false
+	}
 	// Check if we're in a graphical environment
 	// On Linux, check for DISPLAY variable
 	if runtime.GOOS == "linux" {
@@ -213,6 +216,10 @@ func main() {
 		return
 	}
 
+	tray.RunMain(runDaemon)
+}
+
+func runDaemon() {
 	// Before anything else that can panic. After the --debug-anime branch, which promises not to
 	// touch the data dir.
 	crashPromoted, crashCaptureErr := startCrashCapture()

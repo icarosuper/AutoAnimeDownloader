@@ -45,7 +45,7 @@ Syncs with [Anilist](https://anilist.co) and [MyAnimeList](https://myanimelist.n
 - **CLI** — command-line interface for scripting and advanced users
 - **Real-time Updates** — WebSocket support for live status in the UI
 - **Self-contained** — frontend and torrent client embedded in the binary, no separate server needed
-- **Cross-platform** — Linux (amd64/arm64) and Windows
+- **Cross-platform** — Linux (amd64/arm64), macOS (Apple Silicon and Intel) and Windows
 
 ## Screenshots
 
@@ -138,6 +138,30 @@ make uninstall-user
 sudo make uninstall-global
 ```
 
+### macOS
+
+Works on Apple Silicon and Intel, macOS 13 or later. The same one-liner installs to `~/.local/bin`
+(no sudo); run it again to update. It needs Apple's command line tools (`xcode-select --install`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/icarosuper/AutoAnimeDownloader/master/install.sh | bash
+```
+
+Or by hand: grab `AutoAnimeDownloader_macOS_v*.zip` from the [latest release](https://github.com/icarosuper/AutoAnimeDownloader/releases/latest).
+
+```bash
+unzip AutoAnimeDownloader_macOS_v*.zip
+cd AutoAnimeDownloader_macOS_v*/
+xattr -dr com.apple.quarantine .   # the app is not signed with an Apple account, so macOS blocks a browser download
+make install-user
+```
+
+This installs the daemon, the CLI and a launchd user agent, which starts the daemon now and at every
+login. Open the web UI at **http://localhost:8091** or from the icon in the menu bar. macOS may ask
+for permission when the library is on an external drive or in Desktop, Documents or Downloads.
+
+**Uninstall:** `make uninstall-user` in the extracted directory.
+
 ### Windows
 
 Download `AutoAnimeDownloader_Windows_v*.exe` from the [latest release](https://github.com/icarosuper/AutoAnimeDownloader/releases/latest) and run it — no installation needed.
@@ -185,7 +209,7 @@ The frontend must be built before the Go binaries, as it's embedded into the dae
 git clone https://github.com/icarosuper/AutoAnimeDownloader.git
 cd AutoAnimeDownloader
 
-# Linux/macOS/WSL (cross-builds all platforms via Docker)
+# Linux/macOS/WSL (cross-builds via Docker; the macOS build only runs on a Mac)
 make build
 
 # Any platform, no Docker — builds for the host only
@@ -199,7 +223,7 @@ See the [Build Guide](docs/guides/build.md) for full details including cross-com
 ## Configuration
 
 Configure through the web UI or CLI. Settings are stored in:
-- Linux: `~/.autoAnimeDownloader/config.json`
+- Linux and macOS: `~/.autoAnimeDownloader/config.json`
 - Windows: `%APPDATA%\.autoAnimeDownloader\config.json`
 
 Key settings:

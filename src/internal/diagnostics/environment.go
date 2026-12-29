@@ -2,6 +2,7 @@ package diagnostics
 
 import (
 	"AutoAnimeDownloader/src/internal/files"
+	"AutoAnimeDownloader/src/internal/launchd"
 	"AutoAnimeDownloader/src/internal/version"
 
 	"fmt"
@@ -32,6 +33,11 @@ func environmentLines(h host) []string {
 		lines = append(lines, "Windows: "+windowsVersion())
 	case "linux":
 		lines = append(lines, linuxLines(h)...)
+	case "darwin":
+		lines = append(lines, "macOS: "+macOSVersion())
+		if h.getenv("XPC_SERVICE_NAME") == launchd.Label {
+			lines = append(lines, "Service: launchd")
+		}
 	}
 	return lines
 }

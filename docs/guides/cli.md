@@ -31,7 +31,7 @@ autoanimedownloader stop
 autoanimedownloader open
 ```
 
-`start` / `stop` manage the daemon process (systemd user unit or PID file). `open` opens the web UI.
+`start` / `stop` manage the daemon process (systemd user unit, launchd agent on macOS, or PID file). `open` opens the web UI.
 
 ## Loop
 

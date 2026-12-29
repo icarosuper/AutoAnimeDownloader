@@ -154,6 +154,9 @@ func IsRunning() (bool, error) {
 	if isSystemdAvailable() {
 		return isRunningWithSystemd()
 	}
+	if isRunningWithLaunchd() {
+		return true, nil
+	}
 
 	// Fallback to PID file method
 	return isRunningWithPID()
@@ -171,6 +174,9 @@ func Start(daemonBinary string) error {
 	// Use systemd if available (Linux)
 	if isSystemdAvailable() {
 		return startWithSystemd()
+	}
+	if isLaunchdAvailable() {
+		return startWithLaunchd()
 	}
 
 	// Fallback to direct process start
@@ -233,6 +239,9 @@ func Stop() error {
 	// Use systemd if available (Linux)
 	if isSystemdAvailable() {
 		return stopWithSystemd()
+	}
+	if isRunningWithLaunchd() {
+		return stopWithLaunchd()
 	}
 
 	// Fallback to PID file method

@@ -7,7 +7,8 @@
 #   - its own port (SANDBOX_PORT, default 8092), so it runs next to a real daemon on 8091
 #   - AniList and Nyaa are the mocks in src/tests/mocks — no real network for the watch list or
 #     the search, and the mock magnet is not a real torrent, so nothing is ever downloaded
-#   - DISPLAY/WAYLAND_DISPLAY unset: no tray icon, and no browser tab opened on the desktop
+#   - DISPLAY/WAYLAND_DISPLAY unset and AAD_DISABLE_TRAY=1 (macOS has no DISPLAY): no
+#     tray icon, and no browser tab opened on the desktop
 #   - AAD_DISABLE_DHT=1: the torrent client's DHT binds the fixed 7246/udp, so with it on a sandbox
 #     and the user's real daemon fought over the port and the second one lost its torrent session
 #   - a config.json is written before boot, so the first-boot onboarding is skipped
@@ -94,6 +95,7 @@ env -u DISPLAY -u WAYLAND_DISPLAY \
   PORT=":$PORT" \
   ENVIRONMENT=dev \
   AAD_DISABLE_DHT=1 \
+  AAD_DISABLE_TRAY=1 \
   ANILIST_API_URL="http://127.0.0.1:$ANILIST_PORT" \
   NYAA_URL="http://127.0.0.1:$NYAA_PORT" \
   GITHUB_API_URL="http://127.0.0.1:$GITHUB_PORT" \

@@ -1,6 +1,8 @@
 package diagnostics
 
 import (
+	"AutoAnimeDownloader/src/internal/launchd"
+
 	"errors"
 	"slices"
 	"testing"
@@ -44,5 +46,19 @@ func TestEnvironmentUnderSystemdReportsTheDesktopAsUnknown(t *testing.T) {
 	lines := environmentLines(fakeHost(nil, map[string]string{"INVOCATION_ID": "abc"}))
 	if !slices.Contains(lines, "Desktop: unknown") || slices.Contains(lines, "Desktop: none") {
 		t.Fatalf("got %v", lines)
+	}
+}
+
+func TestEnvironmentOnMacOSReportsLaunchdOnlyForTheAgent(t *testing.T) {
+	h := fakeHost(nil, map[string]string{"XPC_SERVICE_NAME": launchd.Label})
+	h.goos = "darwin"
+	if lines := environmentLines(h); !slices.Contains(lines, "Service: launchd") {
+		t.Errorf("got %v", lines)
+	}
+	// Terminals set it too, to the terminal's own job or "0".
+	h = fakeHost(nil, map[string]string{"XPC_SERVICE_NAME": "0"})
+	h.goos = "darwin"
+	if lines := environmentLines(h); slices.Contains(lines, "Service: launchd") {
+		t.Errorf("got %v", lines)
 	}
 }

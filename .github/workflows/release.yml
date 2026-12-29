@@ -133,8 +133,42 @@ jobs:
             build/packages/AutoAnimeDownloader_Windows_v${{ needs.build-frontend.outputs.version }}.exe.sha256
           retention-days: 30
 
+  release-macos:
+    runs-on: macos-latest
+    needs: build-frontend
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache: true
+
+      - name: Download frontend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: src/internal/frontend/dist
+
+      - name: Build and package for macOS
+        env:
+          VERSION: ${{ needs.build-frontend.outputs.version }}
+        run: make release PLATFORM=macos
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-package
+          path: |
+            build/packages/AutoAnimeDownloader_macOS_v${{ needs.build-frontend.outputs.version }}.zip
+            build/packages/AutoAnimeDownloader_macOS_v${{ needs.build-frontend.outputs.version }}.zip.sha256
+          retention-days: 30
+
   create-release:
-    needs: [release-linux-amd64, release-linux-arm64, release-windows-amd64, build-frontend]
+    needs: [release-linux-amd64, release-linux-arm64, release-windows-amd64, release-macos, build-frontend]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -147,7 +181,7 @@ jobs:
       - name: Update README download links
         run: |
           VERSION=${{ needs.build-frontend.outputs.version }}
-          sed -i -E "s/(AutoAnimeDownloader_(Linux_x86|Linux_Arm64|Windows)_v)[0-9]+\.[0-9]+\.[0-9]+/\1${VERSION}/g" README.md
+          sed -i -E "s/(AutoAnimeDownloader_(Linux_x86|Linux_Arm64|Windows|macOS)_v)[0-9]+\.[0-9]+\.[0-9]+/\1${VERSION}/g" README.md
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add README.md

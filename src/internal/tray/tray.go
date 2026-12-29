@@ -25,6 +25,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"runtime"
 	"time"
 
 	"fyne.io/systray"
@@ -44,11 +45,9 @@ func NewTrayManager(apiPort string) *TrayManager {
 	}
 }
 
-// Start initializes and starts the tray icon in a goroutine
+// Start initializes and starts the tray icon without blocking
 func (tm *TrayManager) Start() {
-	go func() {
-		systray.Run(tm.onReady, tm.onExit)
-	}()
+	tm.runLoop()
 }
 
 // WaitForShutdown returns a channel that will be closed when shutdown is requested
@@ -63,7 +62,10 @@ func (tm *TrayManager) onReady() {
 		systray.SetIcon(iconData)
 	}
 
-	systray.SetTitle("AutoAnimeDownloader")
+	// On macOS the title is text in the menu bar, next to the icon.
+	if runtime.GOOS != "darwin" {
+		systray.SetTitle("AutoAnimeDownloader")
+	}
 	systray.SetTooltip("AutoAnimeDownloader - Click to open")
 
 	mOpen := systray.AddMenuItem("Open", "Opens the app page on your browser")
