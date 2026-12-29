@@ -19,6 +19,7 @@ package main
 import (
 	"AutoAnimeDownloader/src/internal/anilist"
 	"AutoAnimeDownloader/src/internal/api"
+	"AutoAnimeDownloader/src/internal/autostart"
 	"AutoAnimeDownloader/src/internal/daemon"
 	"AutoAnimeDownloader/src/internal/datadir"
 	"AutoAnimeDownloader/src/internal/diagnostics"
@@ -205,6 +206,8 @@ func ensureStartupSession(manager *torrents.SessionManager, fileManager *files.F
 }
 
 func main() {
+	attachParentConsole()
+
 	debugAnimeID := flag.Int("debug-anime", 0, "Run a one-shot debug pass for this AniList media ID and exit (no daemon, no downloads)")
 	flag.Parse()
 
@@ -259,6 +262,12 @@ func main() {
 	dataDir, err := datadir.Path()
 	if err != nil {
 		logger.Logger.Fatal().Err(err).Msg("Failed to determine the data directory")
+	}
+	// Not in a dev build: `go run` would register the path of a temporary executable.
+	if version.Version != "dev" {
+		if err := autostart.Refresh(dataDir); err != nil {
+			logger.Logger.Warn().Err(err).Msg("Failed to register start at login")
+		}
 	}
 	// What the alert notifications already said, so a restart neither repeats them nor forgets a
 	// recovery. Before anything that can fire one.
@@ -384,7 +393,7 @@ func main() {
 	// Initialize tray icon if in graphical environment
 	var trayManager *tray.TrayManager
 	if shouldShowTray() {
-		trayManager = tray.NewTrayManager(apiPort)
+		trayManager = tray.NewTrayManager(apiPort, dataDir)
 		trayManager.Start()
 		logger.Logger.Info().Msg("System tray icon started")
 	}

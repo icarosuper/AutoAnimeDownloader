@@ -210,7 +210,9 @@ func OpenBrowser(webUIURL string) error {
 	case "darwin":
 		cmd = exec.Command("open", webUIURL)
 	case "windows":
-		cmd = exec.Command("cmd", "/c", "start", webUIURL)
+		// Not `cmd /c start`: cmd is a console program, and a console child of the GUI daemon
+		// flashes its own window (decisions/143).
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", webUIURL)
 	default:
 		return fmt.Errorf("unsupported operating system: %s", runtime.GOOS)
 	}

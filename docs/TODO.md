@@ -68,6 +68,5 @@ tweaks would be redone by the `v3.0.0` UI/UX overhaul.
 
 - Authenticate the app with a Microsoft account
 - Install instead of running from an executable file
-- Detach and run as a background service
 - UI changes to work better on Windows
 - Test thoroughly

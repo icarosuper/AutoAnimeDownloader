@@ -27,8 +27,10 @@ ENV GOARCH=amd64
 ENV CC=x86_64-w64-mingw32-gcc
 ENV CXX=x86_64-w64-mingw32-g++
 
+# -H=windowsgui: no console window at login, and closing one can't kill the daemon. The CLI below
+# stays a console program.
 RUN go build -installsuffix cgo \
-    -ldflags="-w -s -X AutoAnimeDownloader/src/internal/version.Version=${VERSION}" \
+    -ldflags="-w -s -H=windowsgui -X AutoAnimeDownloader/src/internal/version.Version=${VERSION}" \
     -o /app/autoanimedownloader-daemon.exe \
     ./src/cmd/daemon
 

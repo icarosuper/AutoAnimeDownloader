@@ -30,7 +30,7 @@ type TrayManager struct {
 }
 
 // NewTrayManager creates a new TrayManager instance (stub)
-func NewTrayManager(apiPort string) *TrayManager {
+func NewTrayManager(apiPort, _ string) *TrayManager {
 	return &TrayManager{
 		shutdownChan: make(chan struct{}),
 		apiPort:      apiPort,

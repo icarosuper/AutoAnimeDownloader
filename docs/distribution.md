@@ -71,9 +71,9 @@ replaces the binaries and starts it).
   (`src/internal/frontend/embed.go`) breaks without the bun build first. It would only work by
   committing `dist/`, which isn't worth it.
 - **Homebrew** — there's no macOS build. Nothing to gain today.
-- **Scoop / Winget** — Scoop is a JSON file in a bucket, cheap, but Windows today is a foreground
-  exe with no service. It solves the wrong problem first; see the "proper Windows release" section
-  in the TODO.
+- **Scoop / Winget** — Scoop is a JSON file in a bucket, cheap. Windows today is a single exe that
+  runs in the tray and starts itself at login, with no installer; wait for the "proper Windows
+  release" section in the TODO before picking a package manager.
 - **.deb / .rpm (nfpm)** — covers Debian/Ubuntu/Fedora with `apt install ./x.deb`, but without a
   hosted repo there are no automatic updates either. Docker covers that audience with less work.
 - **Flatpak / Snap / Nix** — disproportionate weight for a daemon.

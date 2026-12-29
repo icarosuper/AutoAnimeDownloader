@@ -54,12 +54,13 @@ func Init(development bool) {
 		consoleWriter = os.Stderr
 	}
 
-	// Setup multi-writer: write to both console and file
+	// File first (decisions/143): io.MultiWriter stops at the first writer that fails, and the
+	// Windows daemon is a GUI binary whose stderr is invalid unless it was started from a terminal.
 	var writers []io.Writer
-	writers = append(writers, consoleWriter)
 	if logFile != nil {
 		writers = append(writers, logFile)
 	}
+	writers = append(writers, consoleWriter)
 
 	multiWriter := io.MultiWriter(writers...)
 
@@ -100,7 +101,8 @@ func InitDebug(filePath string) (close func() error, err error) {
 		NoColor:    false,
 	}
 
-	multiWriter := io.MultiWriter(consoleWriter, f)
+	// File first, for the same reason as in Init.
+	multiWriter := io.MultiWriter(f, consoleWriter)
 
 	Logger = zerolog.New(multiWriter).
 		With().
