@@ -1,9 +1,11 @@
 # 143. Windows start at login is opt-out: only "off" is stored, and the Run value is rewritten at every boot
 
-**Location:** `internal/autostart/autostart.go` — `Enabled`, `SetEnabled`, `Refresh`;
+**Location:** `internal/autostart/autostart.go` — `Available`, `Enabled`, `SetEnabled`,
+`Refresh`;
 `autostart_windows.go` writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; `main.go`
 calls `Refresh` at boot; the tray's "Start with Windows" checkbox calls `SetEnabled`. Pinned by
-`TestRefreshRegistersOnAFreshDataDir` and `TestTurningItOffSurvivesTheNextBoot`.
+`TestRefreshRegistersOnAFreshDataDir`, `TestRefreshRegistersNothingInADevBuild` and
+`TestTurningItOffSurvivesTheNextBoot`.
 
 **What it looks like:** the app adds itself to the user's startup programs without asking, keeps a
 marker file for "off" and none for "on", and writes the same registry value on every start.
@@ -15,7 +17,8 @@ click away. Storing only "off" makes it reach installs that predate
 the feature, whose data dir has nothing about it. The release file has the version in its name
 (`AutoAnimeDownloader_Windows_v2.13.0.exe`), so after an update the old path in the Run value points
 at the old file or at nothing; rewriting it at boot with `os.Executable()` keeps it on the running
-file. A `dev` build skips `Refresh`: `go run` would register a temporary executable.
+file. In a `dev` build `Available` is false, so `Refresh` does nothing and the tray hides the
+checkbox: `go run` would register a temporary executable.
 
 **Don't "fix" by:**
 - Storing "on" or a "first run done" flag: an existing install would never get it, and the

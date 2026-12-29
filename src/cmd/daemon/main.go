@@ -263,11 +263,8 @@ func main() {
 	if err != nil {
 		logger.Logger.Fatal().Err(err).Msg("Failed to determine the data directory")
 	}
-	// Not in a dev build: `go run` would register the path of a temporary executable.
-	if version.Version != "dev" {
-		if err := autostart.Refresh(dataDir); err != nil {
-			logger.Logger.Warn().Err(err).Msg("Failed to register start at login")
-		}
+	if err := autostart.Refresh(dataDir); err != nil {
+		logger.Logger.Warn().Err(err).Msg("Failed to register start at login")
 	}
 	// What the alert notifications already said, so a restart neither repeats them nor forgets a
 	// recovery. Before anything that can fire one.

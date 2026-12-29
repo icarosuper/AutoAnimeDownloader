@@ -82,7 +82,7 @@ func (tm *TrayManager) onReady() {
 	// A nil channel never fires, so the select below needs no branch for the unsupported case.
 	var mAutostart *systray.MenuItem
 	var autostartClicked chan struct{}
-	if autostart.Supported {
+	if autostart.Available() {
 		mAutostart = systray.AddMenuItemCheckbox("Start with Windows", "Starts the app when you log in", autostart.Enabled(tm.dataDir))
 		autostartClicked = mAutostart.ClickedCh
 		systray.AddSeparator()

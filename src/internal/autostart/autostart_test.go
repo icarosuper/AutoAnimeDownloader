@@ -5,10 +5,11 @@ import "testing"
 func fakeRunKey(t *testing.T) *bool {
 	t.Helper()
 	registered := false
-	origRegister, origUnregister := register, unregister
+	origAvailable, origRegister, origUnregister := available, register, unregister
+	available = true
 	register = func() error { registered = true; return nil }
 	unregister = func() error { registered = false; return nil }
-	t.Cleanup(func() { register, unregister = origRegister, origUnregister })
+	t.Cleanup(func() { available, register, unregister = origAvailable, origRegister, origUnregister })
 	return &registered
 }
 
@@ -22,6 +23,19 @@ func TestRefreshRegistersOnAFreshDataDir(t *testing.T) {
 
 	if !*registered || !Enabled(dir) {
 		t.Errorf("registered=%v enabled=%v, want both true on a data dir with no marker", *registered, Enabled(dir))
+	}
+}
+
+func TestRefreshRegistersNothingInADevBuild(t *testing.T) {
+	registered := fakeRunKey(t)
+	available = false
+
+	if err := Refresh(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+
+	if *registered {
+		t.Error("a dev build registered its own executable, a temporary one under `go run`")
 	}
 }
 

@@ -5,6 +5,7 @@
 package autostart
 
 import (
+	"AutoAnimeDownloader/src/internal/version"
 	"errors"
 	"io/fs"
 	"os"
@@ -15,9 +16,14 @@ const disabledMarker = "autostart_disabled"
 
 // Swapped in tests, which must never write to the real Run key.
 var (
+	// Not in a dev build: `go run` would register the path of a temporary executable.
+	available  = supported && version.Version != "dev"
 	register   = registerRunValue
 	unregister = unregisterRunValue
 )
+
+// Available reports whether this build can start at login: the tray hides the option otherwise.
+func Available() bool { return available }
 
 func Enabled(dataDir string) bool {
 	_, err := os.Stat(filepath.Join(dataDir, disabledMarker))
@@ -44,7 +50,7 @@ func SetEnabled(dataDir string, on bool) error {
 // Refresh rewrites the Run value with the path of the running executable, so an update that ships
 // under a new file name keeps starting at login. Runs at every boot.
 func Refresh(dataDir string) error {
-	if !Enabled(dataDir) {
+	if !available || !Enabled(dataDir) {
 		return nil
 	}
 	return register()

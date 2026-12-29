@@ -10,7 +10,7 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-const Supported = true
+const supported = true
 
 const (
 	runKeyPath = `Software\Microsoft\Windows\CurrentVersion\Run`
@@ -22,7 +22,8 @@ func registerRunValue() error {
 	if err != nil {
 		return fmt.Errorf("failed to resolve the executable path: %w", err)
 	}
-	key, err := registry.OpenKey(registry.CURRENT_USER, runKeyPath, registry.SET_VALUE)
+	// Create, not open: a cleanup tool may have removed the key. An existing one is just opened.
+	key, _, err := registry.CreateKey(registry.CURRENT_USER, runKeyPath, registry.SET_VALUE)
 	if err != nil {
 		return fmt.Errorf("failed to open the Run key: %w", err)
 	}
@@ -35,6 +36,9 @@ func registerRunValue() error {
 
 func unregisterRunValue() error {
 	key, err := registry.OpenKey(registry.CURRENT_USER, runKeyPath, registry.SET_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("failed to open the Run key: %w", err)
 	}
