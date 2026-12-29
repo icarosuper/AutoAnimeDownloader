@@ -26,6 +26,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"runtime"
 	"time"
 
 	"fyne.io/systray"
@@ -50,6 +51,9 @@ func NewTrayManager(apiPort, dataDir string) *TrayManager {
 // Start initializes and starts the tray icon in a goroutine
 func (tm *TrayManager) Start() {
 	go func() {
+		// Windows delivers window messages only to the thread that created the window, and systray
+		// creates it and reads them in this goroutine.
+		runtime.LockOSThread()
 		systray.Run(tm.onReady, tm.onExit)
 	}()
 }
