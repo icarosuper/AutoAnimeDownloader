@@ -2,6 +2,7 @@ package logger
 
 import (
 	"AutoAnimeDownloader/src/internal/datadir"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -19,6 +20,21 @@ var (
 	logFile     *lumberjack.Logger
 	logFilePath string
 )
+
+// teeWriter writes to every destination even when one fails, unlike io.MultiWriter, which stops at
+// the first error (decisions/144): a full disk must not silence stderr, nor the invalid stderr of
+// the Windows daemon silence daemon.log.
+type teeWriter []io.Writer
+
+func (t teeWriter) Write(p []byte) (int, error) {
+	var errs []error
+	for _, w := range t {
+		if _, err := w.Write(p); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return len(p), errors.Join(errs...)
+}
 
 func Init(development bool) {
 	zerolog.CallerMarshalFunc = func(pc uintptr, file string, line int) string {
@@ -54,22 +70,18 @@ func Init(development bool) {
 		consoleWriter = os.Stderr
 	}
 
-	// File first (decisions/144): io.MultiWriter stops at the first writer that fails, and the
-	// Windows daemon is a GUI binary whose stderr is invalid unless it was started from a terminal.
-	var writers []io.Writer
+	var writers teeWriter
 	if logFile != nil {
 		writers = append(writers, logFile)
 	}
 	writers = append(writers, consoleWriter)
-
-	multiWriter := io.MultiWriter(writers...)
 
 	level := zerolog.DebugLevel
 	if !development {
 		level = zerolog.InfoLevel
 	}
 
-	Logger = zerolog.New(multiWriter).
+	Logger = zerolog.New(writers).
 		With().
 		Timestamp().
 		Caller().
@@ -101,10 +113,7 @@ func InitDebug(filePath string) (close func() error, err error) {
 		NoColor:    false,
 	}
 
-	// File first, for the same reason as in Init.
-	multiWriter := io.MultiWriter(f, consoleWriter)
-
-	Logger = zerolog.New(multiWriter).
+	Logger = zerolog.New(teeWriter{f, consoleWriter}).
 		With().
 		Timestamp().
 		Caller().

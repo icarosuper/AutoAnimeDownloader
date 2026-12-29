@@ -3,6 +3,7 @@ package logger
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -462,6 +463,28 @@ func TestInitDebug_WritesJSONLToGivenPath(t *testing.T) {
 	}
 
 	Logger = originalLogger
+}
+
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("no space left on device") }
+
+func TestTeeWriterReachesTheOtherDestinationWhenOneFails(t *testing.T) {
+	for name, order := range map[string]func(ok *bytes.Buffer) teeWriter{
+		"the first fails": func(ok *bytes.Buffer) teeWriter { return teeWriter{failingWriter{}, ok} },
+		"the last fails":  func(ok *bytes.Buffer) teeWriter { return teeWriter{ok, failingWriter{}} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			var ok bytes.Buffer
+			_, err := order(&ok).Write([]byte("line\n"))
+			if ok.String() != "line\n" {
+				t.Errorf("the working destination got %q", ok.String())
+			}
+			if err == nil {
+				t.Error("the failure must still be reported, zerolog prints it to stderr")
+			}
+		})
+	}
 }
 
 // testLoggerError is a simple error type for tests

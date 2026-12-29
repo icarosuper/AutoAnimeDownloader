@@ -154,4 +154,4 @@ do not edit by hand.
 - [**#140** — Files nothing owns are reported, never deleted, and only from the download folder](140-files-nothing-owns-are-reported-never-deleted-and.md)
 - [**#141** — The Manual filter shows manual episodes whatever user is picked](141-the-manual-filter-shows-manual-episodes-whatever.md)
 - [**#143** — Windows start at login is opt-out: only "off" is stored, and the Run value is rewritten at every boot](143-windows-start-at-login-is-opt-out-only-off-is.md)
-- [**#144** — The Windows daemon is a GUI binary: the log file is written before stderr, and it never spawns a console program](144-the-windows-daemon-is-a-gui-binary-the-log-file-is.md)
+- [**#144** — The Windows daemon is a GUI binary: the logger writes to every destination even when one fails, and it never spawns a console program](144-the-windows-daemon-is-a-gui-binary-the-log-file-is.md)
