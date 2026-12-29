@@ -19,6 +19,22 @@ func TestLaunchdPrintShowsProcess(t *testing.T) {
 	}
 }
 
+func TestStopsWithLaunchd(t *testing.T) {
+	for _, tc := range []struct {
+		name                              string
+		loaded, running, aliveByPID, want bool
+	}{
+		{"agent running", true, true, true, true},
+		{"agent between two crashes", true, false, false, true},
+		{"daemon started by hand next to an idle agent", true, false, true, false},
+		{"no agent", false, false, true, false},
+	} {
+		if got := stopsWithLaunchd(tc.loaded, tc.running, func() bool { return tc.aliveByPID }); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
 // The label is written in the Go code and in the files the zip ships; launchctl needs them equal.
 func TestLaunchdLabelMatchesInstaller(t *testing.T) {
 	infra := filepath.Join("..", "..", "..", "infra", "macos")

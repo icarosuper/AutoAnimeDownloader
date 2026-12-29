@@ -787,7 +787,9 @@ the file by hand ([decisions/102](decisions/102-the-bug-report-has-no-backend-co
 - **`cli/`** — daemon lifecycle control for the CLI binary (`cmd/cli` is the only importer). Three
   paths, in this order: a systemd **user** unit, a launchd user agent (macOS, `launchd.go`) and, if
   neither is installed, a PID file. Stopping the agent unloads it (`bootout`) and it returns at the
-  next login; Quit in the menu bar leaves it loaded, so start uses `kickstart` then. **There is no
+  next login; Quit in the menu bar leaves it loaded, so start uses `kickstart` then. Stop also
+  unloads an agent with no process, which may be crash-looping, unless the PID file shows a daemon
+  started by hand. **There is no
   Windows Service Manager integration** — it existed, calling `sc`/`net`, but nothing in the repo
   installs that service (`development.md` says a Windows service isn't supported) and
   `package-windows` doesn't even ship the CLI binary, so all three paths were unreachable in every

@@ -155,7 +155,7 @@ func IsRunning() (bool, error) {
 		return isRunningWithSystemd()
 	}
 	// Running, not just installed: a daemon started by hand next to an idle agent is only in the PID
-	// file. Stop does the same.
+	// file.
 	if isRunningWithLaunchd() {
 		return true, nil
 	}
@@ -242,7 +242,8 @@ func Stop() error {
 	if isSystemdAvailable() {
 		return stopWithSystemd()
 	}
-	if isRunningWithLaunchd() {
+	loaded, agentRunning := launchdState()
+	if stopsWithLaunchd(loaded, agentRunning, func() bool { alive, _ := isRunningWithPID(); return alive }) {
 		return stopWithLaunchd()
 	}
 

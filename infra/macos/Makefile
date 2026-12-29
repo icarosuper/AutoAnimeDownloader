@@ -16,9 +16,10 @@ default:
 	@echo "Run 'make uninstall-user' to uninstall"
 
 # bootout may return before the daemon finishes shutting down, and bootstrap fails until it does.
+# 65s: launchd kills the daemon after the plist's ExitTimeOut, 60s.
 stop-agent:
 	@launchctl bootout $(DOMAIN)/$(LABEL) 2>/dev/null || true
-	@for i in $$(seq 1 50); do \
+	@for i in $$(seq 1 130); do \
 		launchctl print $(DOMAIN)/$(LABEL) >/dev/null 2>&1 || exit 0; \
 		sleep 0.5; \
 	done; \

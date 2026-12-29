@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// The daemon has up to 10s to stop the API server, and launchd itself kills it after 20s.
-const launchdStopTimeout = 25 * time.Second
+// launchd itself kills the daemon after the plist's ExitTimeOut (60s); this waits a little longer.
+const launchdStopTimeout = 65 * time.Second
 
 func launchdDomain() string {
 	return fmt.Sprintf("gui/%d", os.Getuid())
@@ -56,6 +56,13 @@ func launchdPrintShowsProcess(output string) bool {
 		}
 	}
 	return false
+}
+
+// stopsWithLaunchd decides whether Stop goes through launchd. A loaded agent without a process may be
+// crash-looping, between two attempts: only unloading it stops the next one. Unless a daemon started
+// by hand is alive next to an idle agent, which is then the one to stop.
+func stopsWithLaunchd(loaded, running bool, aliveByPID func() bool) bool {
+	return running || (loaded && !aliveByPID())
 }
 
 func isRunningWithLaunchd() bool {

@@ -23,6 +23,10 @@
 		<key>SuccessfulExit</key>
 		<false/>
 	</dict>
+	<!-- A slow shutdown (pending webhooks, open connections) can pass the default of 20s, and being
+	     killed then skips closing the torrent session. -->
+	<key>ExitTimeOut</key>
+	<integer>60</integer>
 	<key>ThrottleInterval</key>
 	<integer>10</integer>
 	<!-- The default type gets its CPU and disk use throttled, which slows torrents down. -->
