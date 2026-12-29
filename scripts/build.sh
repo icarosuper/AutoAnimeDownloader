@@ -97,14 +97,15 @@ _extract_binaries() {
 }
 
 _generate_checksums() {
+    # macOS only ships sha256sum from version 15 on.
+    local sha256=sha256sum binary
+    command -v sha256sum >/dev/null 2>&1 || sha256="shasum -a 256"
     cd "$BUILD_DIR"
-    if [ "$PLATFORM" = "windows" ]; then
-        sha256sum autoanimedownloader-daemon.exe > autoanimedownloader-daemon.exe.sha256 2>/dev/null || true
-        sha256sum autoanimedownloader.exe > autoanimedownloader.exe.sha256 2>/dev/null || true
-    else
-        sha256sum autoanimedownloader-daemon > autoanimedownloader-daemon.sha256 2>/dev/null || true
-        sha256sum autoanimedownloader > autoanimedownloader.sha256 2>/dev/null || true
-    fi
+    for binary in autoanimedownloader-daemon autoanimedownloader; do
+        [ "$PLATFORM" != "windows" ] || binary=$binary.exe
+        [ -f "$binary" ] || continue
+        $sha256 "$binary" > "$binary.sha256"
+    done
     cd - > /dev/null
 }
 
