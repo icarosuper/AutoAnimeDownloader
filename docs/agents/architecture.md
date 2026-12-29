@@ -63,7 +63,7 @@ The daemon ships as a single self-contained binary — the BitTorrent client is 
 | `anime_ids_are_media_ids` | `~/.autoAnimeDownloader/` | Marker: the `anime_id`s here are already AniList media ids. The other half of `config.json`'s `anime_ids_are_media_ids`, kept with the data so a data dir that gets an older `config.json` doesn't rerun the id migration ([decisions/043](decisions/043-an-animes-identity-is-mediaid-status-is-a-per.md)). Never delete it by hand next to old-format data |
 | `anilist_cache` | `~/.autoAnimeDownloader/` | Snapshot of the `anilist` caches (MAL lists and the MAL→AniList id mapping included), so the app survives AniList being down (JSON, no extension). **Opaque** bytes to `files` on purpose: the schema belongs to `anilist` (`persist.go`), and that's what keeps `files` from importing `anilist` just to persist its cache. Disposable — deleting it only costs an outage with no safety net until the next fetch |
 | `daemon.log` | `~/.autoAnimeDownloader/` | Rotating log file |
-| `autostart_disabled` | `%APPDATA%\.autoAnimeDownloader\` | Windows only. Marker: the user turned "Start with Windows" off in the tray. Its absence means on, so installs that predate the feature get it too ([decisions/142](decisions/142-windows-start-at-login-is-opt-out-only-off-is.md)) |
+| `autostart_disabled` | `%APPDATA%\.autoAnimeDownloader\` | Windows only. Marker: the user turned "Start with Windows" off in the tray. Its absence means on, so installs that predate the feature get it too ([decisions/143](decisions/143-windows-start-at-login-is-opt-out-only-off-is.md)) |
 | `pending_jobs.json` | `~/.autoAnimeDownloader/` | Persisted job queue (`organize` jobs) |
 | `session.db` | `~/.autoAnimeDownloader/` | rain resume database (bbolt) — piece bitfields, kept **outside** the download path so it survives a library path change |
 | `queue.json` | `~/.autoAnimeDownloader/` | Download queue state: `{"order": [...], "paused": [...]}`. Lives next to the resume database because it is torrent-client state, not user config. Missing/corrupted = rebuilt from `AddedAt`, never fatal — see decisions/041 |
@@ -799,9 +799,9 @@ the file by hand ([decisions/102](decisions/102-the-bug-report-has-no-backend-co
   Windows
 - **`autostart/`** — Windows start at login, through the `HKCU` Run key: on unless the user turned
   it off, and rewritten at every boot so an update under a new file name keeps working
-  ([decisions/142](decisions/142-windows-start-at-login-is-opt-out-only-off-is.md)). The Windows
+  ([decisions/143](decisions/143-windows-start-at-login-is-opt-out-only-off-is.md)). The Windows
   daemon is a GUI binary with no console
-  ([decisions/143](decisions/143-the-windows-daemon-is-a-gui-binary-the-log-file-is.md))
+  ([decisions/144](decisions/144-the-windows-daemon-is-a-gui-binary-the-log-file-is.md))
 - **`frontend/embed.go`** — `//go:embed dist/*`. `dist/` has to exist **before** `go build`, which
   is why the frontend always builds first
 

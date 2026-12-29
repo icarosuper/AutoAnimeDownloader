@@ -1,4 +1,4 @@
-# 143. The Windows daemon is a GUI binary: the log file is written before stderr, and it never spawns a console program
+# 144. The Windows daemon is a GUI binary: the log file is written before stderr, and it never spawns a console program
 
 **Location:** `docker/Dockerfile.build.windows` — `-H=windowsgui` on the daemon only;
 `internal/logger/logger.go` — the writer order in `Init` and `InitDebug`;

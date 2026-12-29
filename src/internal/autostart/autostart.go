@@ -1,7 +1,7 @@
 // Package autostart starts the daemon at login on Windows, where nothing installs a startup entry
 // for it, as the Linux package does with a systemd unit. It is on unless the user turned it off:
 // the data dir holds a marker for "off", never one for "on", so an install that predates the
-// feature gets it too (decisions/142).
+// feature gets it too (decisions/143).
 package autostart
 
 import (

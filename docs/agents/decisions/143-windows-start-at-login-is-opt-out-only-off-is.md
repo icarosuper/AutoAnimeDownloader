@@ -1,4 +1,4 @@
-# 142. Windows start at login is opt-out: only "off" is stored, and the Run value is rewritten at every boot
+# 143. Windows start at login is opt-out: only "off" is stored, and the Run value is rewritten at every boot
 
 **Location:** `internal/autostart/autostart.go` — `Enabled`, `SetEnabled`, `Refresh`;
 `autostart_windows.go` writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; `main.go`

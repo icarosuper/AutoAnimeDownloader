@@ -54,7 +54,7 @@ func Init(development bool) {
 		consoleWriter = os.Stderr
 	}
 
-	// File first (decisions/143): io.MultiWriter stops at the first writer that fails, and the
+	// File first (decisions/144): io.MultiWriter stops at the first writer that fails, and the
 	// Windows daemon is a GUI binary whose stderr is invalid unless it was started from a terminal.
 	var writers []io.Writer
 	if logFile != nil {

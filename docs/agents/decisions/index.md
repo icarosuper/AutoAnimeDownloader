@@ -153,5 +153,5 @@ do not edit by hand.
 - [**#139** — A standalone's picker episodes are manual only until a list adopts the anime](139-a-standalones-picker-episodes-are-manual-only.md)
 - [**#140** — Files nothing owns are reported, never deleted, and only from the download folder](140-files-nothing-owns-are-reported-never-deleted-and.md)
 - [**#141** — The Manual filter shows manual episodes whatever user is picked](141-the-manual-filter-shows-manual-episodes-whatever.md)
-- [**#142** — Windows start at login is opt-out: only "off" is stored, and the Run value is rewritten at every boot](142-windows-start-at-login-is-opt-out-only-off-is.md)
-- [**#143** — The Windows daemon is a GUI binary: the log file is written before stderr, and it never spawns a console program](143-the-windows-daemon-is-a-gui-binary-the-log-file-is.md)
+- [**#143** — Windows start at login is opt-out: only "off" is stored, and the Run value is rewritten at every boot](143-windows-start-at-login-is-opt-out-only-off-is.md)
+- [**#144** — The Windows daemon is a GUI binary: the log file is written before stderr, and it never spawns a console program](144-the-windows-daemon-is-a-gui-binary-the-log-file-is.md)
