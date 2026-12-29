@@ -25,15 +25,19 @@ func runCLI(t *testing.T, args ...string) (stdout, stderr string, err error) {
 	}
 	os.Stdout, os.Stderr = outW, errW
 
+	// Drained while the command runs: a Windows pipe buffer holds about 4 KB, and an output larger
+	// than that blocks the write until someone reads.
+	outC, errC := make(chan []byte), make(chan []byte)
+	go func() { b, _ := io.ReadAll(outR); outC <- b }()
+	go func() { b, _ := io.ReadAll(errR); errC <- b }()
+
 	runErr := run(append([]string{"autoanimedownloader"}, args...))
 
 	_ = outW.Close()
 	_ = errW.Close()
 	os.Stdout, os.Stderr = oldStdout, oldStderr
 
-	outBytes, _ := io.ReadAll(outR)
-	errBytes, _ := io.ReadAll(errR)
-	return string(outBytes), string(errBytes), runErr
+	return string(<-outC), string(<-errC), runErr
 }
 
 func cliCode(err error) (code string, exit int) {
