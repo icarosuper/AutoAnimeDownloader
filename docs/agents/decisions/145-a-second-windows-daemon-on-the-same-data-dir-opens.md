@@ -1,7 +1,7 @@
 # 145. A second Windows daemon on the same data dir opens the web UI and exits, detected by a named mutex
 
 **Location:** `cmd/daemon/instance_windows.go` — `alreadyRunning`; `cmd/daemon/main.go` — the check
-right after the flags. `instance_other.go` always answers false.
+right after the `--debug-anime` branch. `instance_other.go` always answers false.
 
 **What it looks like:** a mutex that is created, never locked and never closed, while `daemon.pid`
 already exists; "access denied" read as "running"; a guard on Windows only, that `--debug-anime`

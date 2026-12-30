@@ -3,7 +3,6 @@ package autostart
 import (
 	"AutoAnimeDownloader/src/internal/launchd"
 	"fmt"
-	"os"
 	"strings"
 )
 
@@ -11,10 +10,7 @@ import (
 // disabled one is not loaded at login. It also can't be started by hand, which the CLI works around.
 type launchdAgent struct{ run runner }
 
-func (a launchdAgent) installed() bool {
-	_, err := os.Stat(launchd.PlistPath())
-	return err == nil
-}
+func (a launchdAgent) installed() bool { return launchd.Installed() }
 
 func (a launchdAgent) enabled() (bool, error) {
 	out, err := a.run("launchctl", "print-disabled", launchd.Domain())

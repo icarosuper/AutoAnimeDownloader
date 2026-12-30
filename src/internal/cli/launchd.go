@@ -17,15 +17,6 @@ import (
 // launchd itself kills the daemon after the plist's ExitTimeOut (60s); this waits a little longer.
 const launchdStopTimeout = 65 * time.Second
 
-// isLaunchdAvailable checks if the macOS user agent is installed
-func isLaunchdAvailable() bool {
-	if runtime.GOOS != "darwin" {
-		return false
-	}
-	_, err := os.Stat(launchd.PlistPath())
-	return err == nil
-}
-
 // launchdState reports whether launchd knows the agent and whether its process is alive. An agent
 // stays loaded after the daemon quits from the menu bar.
 func launchdState() (loaded, running bool) {

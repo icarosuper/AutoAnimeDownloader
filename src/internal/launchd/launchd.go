@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 // Label is the agent's name in infra/macos; its plist is <Label>.plist.
@@ -16,6 +17,12 @@ func Domain() string { return fmt.Sprintf("gui/%d", os.Getuid()) }
 
 // Target is how launchctl names the agent.
 func Target() string { return Domain() + "/" + Label }
+
+// Installed reports whether `make install-user` put the agent in place.
+func Installed() bool {
+	_, err := os.Stat(PlistPath())
+	return runtime.GOOS == "darwin" && err == nil
+}
 
 func PlistPath() string {
 	return filepath.Join(os.Getenv("HOME"), "Library", "LaunchAgents", Label+".plist")

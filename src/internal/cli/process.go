@@ -3,6 +3,7 @@ package cli
 import (
 	"AutoAnimeDownloader/src/internal/autostart"
 	"AutoAnimeDownloader/src/internal/datadir"
+	"AutoAnimeDownloader/src/internal/launchd"
 	"fmt"
 	"os"
 	"os/exec"
@@ -178,7 +179,7 @@ func Start(daemonBinary string) error {
 	if isSystemdAvailable() {
 		return startWithSystemd()
 	}
-	if isLaunchdAvailable() {
+	if launchd.Installed() {
 		return startWithLaunchd()
 	}
 
