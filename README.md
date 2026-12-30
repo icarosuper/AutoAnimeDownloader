@@ -166,8 +166,10 @@ for permission when the library is on an external drive or in Desktop, Documents
 
 Download `AutoAnimeDownloader_Windows_v*.exe` from the [latest release](https://github.com/icarosuper/AutoAnimeDownloader/releases/latest) and run it — no installation needed.
 
-Access the web UI at **http://localhost:8091**. It runs in the foreground — there is no
-Windows installer or background service yet.
+Access the web UI at **http://localhost:8091**. The app runs in the background, with no window:
+its icon in the system tray opens the web UI and quits the app, and opening the `.exe` again also
+opens the web UI. To start it when you log in, check "Start with Windows" in the tray menu. Keep the
+`.exe` in a folder where it can stay. To update, quit the old version from the tray before opening the new one. Logs are in `%APPDATA%\.autoAnimeDownloader\daemon.log`.
 
 See [all releases](https://github.com/icarosuper/AutoAnimeDownloader/releases) for older versions.
 

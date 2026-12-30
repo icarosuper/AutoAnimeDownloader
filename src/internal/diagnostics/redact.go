@@ -58,7 +58,7 @@ var keyClasses = map[string]keyClass{
 	"pieces_total": keep, "port": keep, "progress": keep, "redownloaded": keep, "resolved": keep, "results": keep,
 	"retry_in": keep, "save_path": keep, "saved_at": keep, "season": keep, "seed": keep,
 	"seeders": keep, "seeding": keep, "series_links": keep, "size_bytes": keep, "standalone_orphans": keep,
-	"start_episode": keep, "status": keep, "status_code": keep, "stalled_for": keep,
+	"start_at_login": keep, "start_episode": keep, "status": keep, "status_code": keep, "stalled_for": keep,
 	"time_until_airing": keep, "torrents_found": keep, "total_attempts": keep,
 	"total_time": keep, "type": keep, "webhook": keep,
 }

@@ -19,6 +19,7 @@ package main
 import (
 	"AutoAnimeDownloader/src/internal/anilist"
 	"AutoAnimeDownloader/src/internal/api"
+	"AutoAnimeDownloader/src/internal/autostart"
 	"AutoAnimeDownloader/src/internal/daemon"
 	"AutoAnimeDownloader/src/internal/datadir"
 	"AutoAnimeDownloader/src/internal/diagnostics"
@@ -208,8 +209,20 @@ func ensureStartupSession(manager *torrents.SessionManager, fileManager *files.F
 }
 
 func main() {
+	attachParentConsole()
+
 	debugAnimeID := flag.Int("debug-anime", 0, "Run a one-shot debug pass for this AniList media ID and exit (no daemon, no downloads)")
 	flag.Parse()
+
+	// Before anything touches the data dir: a second daemon would take over the PID file and the
+	// login entry of the first, then die on the port.
+	if *debugAnimeID == 0 && alreadyRunning() {
+		fmt.Fprintln(os.Stderr, "AutoAnimeDownloader is already running; opening it in the browser")
+		if err := daemon.OpenBrowser(daemon.WebUIURL(getPort(), "")); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
+		return
+	}
 
 	if *debugAnimeID > 0 {
 		runDebugAnime(*debugAnimeID)
@@ -266,6 +279,9 @@ func runDaemon() {
 	dataDir, err := datadir.Path()
 	if err != nil {
 		logger.Logger.Fatal().Err(err).Msg("Failed to determine the data directory")
+	}
+	if err := autostart.Refresh(); err != nil {
+		logger.Logger.Warn().Err(err).Msg("Failed to update the start at login entry")
 	}
 	// What the alert notifications already said, so a restart neither repeats them nor forgets a
 	// recovery. Before anything that can fire one.

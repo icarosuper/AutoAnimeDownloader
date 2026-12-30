@@ -20,6 +20,7 @@
 package tray
 
 import (
+	"AutoAnimeDownloader/src/internal/autostart"
 	"AutoAnimeDownloader/src/internal/daemon"
 	"AutoAnimeDownloader/src/internal/logger"
 	"context"
@@ -56,11 +57,7 @@ func (tm *TrayManager) WaitForShutdown() <-chan struct{} {
 }
 
 func (tm *TrayManager) onReady() {
-	// Set icon
-	iconData := GetIconData()
-	if iconData != nil && len(iconData) > 0 {
-		systray.SetIcon(iconData)
-	}
+	systray.SetIcon(iconData)
 
 	// On macOS the title is text in the menu bar, next to the icon.
 	if runtime.GOOS != "darwin" {
@@ -78,6 +75,19 @@ func (tm *TrayManager) onReady() {
 
 	systray.AddSeparator()
 
+	// A nil channel never fires, so the select below needs no branch for the unsupported case.
+	var mAutostart *systray.MenuItem
+	var autostartClicked chan struct{}
+	if autostart.Available() {
+		on, err := autostart.Enabled()
+		if err != nil {
+			logger.Logger.Warn().Err(err).Msg("Failed to read start at login, showing it as off")
+		}
+		mAutostart = systray.AddMenuItemCheckbox("Start with Windows", "Starts the app when you log in", on)
+		autostartClicked = mAutostart.ClickedCh
+		systray.AddSeparator()
+	}
+
 	mQuit := systray.AddMenuItem("Quit", "Shuts the app down")
 
 	// Handle menu events
@@ -90,6 +100,8 @@ func (tm *TrayManager) onReady() {
 				tm.triggerCheck()
 			case <-mReport.ClickedCh:
 				tm.openURL(daemon.WebUIURL(tm.apiPort, "/#/report"))
+			case <-autostartClicked:
+				tm.toggleAutostart(mAutostart)
 			case <-mQuit.ClickedCh:
 				systray.Quit()
 				return
@@ -101,6 +113,20 @@ func (tm *TrayManager) onReady() {
 func (tm *TrayManager) onExit() {
 	logger.Logger.Info().Msg("Tray icon exiting, shutting down daemon")
 	close(tm.shutdownChan)
+}
+
+func (tm *TrayManager) toggleAutostart(item *systray.MenuItem) {
+	on := !item.Checked()
+	if err := autostart.SetEnabled(on); err != nil {
+		logger.Logger.Error().Err(err).Bool("start_at_login", on).Msg("Failed to change start at login")
+		return
+	}
+	if on {
+		item.Check()
+	} else {
+		item.Uncheck()
+	}
+	logger.Logger.Info().Bool("start_at_login", on).Msg("Start at login changed from the tray")
 }
 
 func (tm *TrayManager) openWebUI() {

@@ -13,7 +13,7 @@ How the app is installed today and what is worth adding. Ordered by return on ef
 - **macOS** — one universal zip with `make install-user` (`infra/macos/Makefile`): binaries in
   `~/.local/bin` and a launchd user agent. `install.sh` covers it too. Signed ad hoc, not notarized,
   so a zip downloaded by the browser needs its quarantine attribute removed; `curl` does not set it
-- **Windows** — a standalone exe, runs in the foreground, no service and no installer
+- **Windows** — a standalone exe, runs in the tray with no window, no service and no installer
 
 None of these gives **automatic updates**. That's the main gap, not the lack of a one-liner.
 
@@ -75,9 +75,9 @@ replaces the binaries and starts it).
   committing `dist/`, which isn't worth it.
 - **Homebrew** — discarded when there was no macOS build. There is one now, so a tap is worth
   reevaluating; it would bring updates through `brew upgrade`.
-- **Scoop / Winget** — Scoop is a JSON file in a bucket, cheap, but Windows today is a foreground
-  exe with no service. It solves the wrong problem first; see the "proper Windows release" section
-  in the TODO.
+- **Scoop / Winget** — Scoop is a JSON file in a bucket, cheap. Windows today is a single exe that
+  runs in the tray and can start at login (off by default), with no installer; wait for the "proper
+  Windows release" section in the TODO before picking a package manager.
 - **.deb / .rpm (nfpm)** — covers Debian/Ubuntu/Fedora with `apt install ./x.deb`, but without a
   hosted repo there are no automatic updates either. Docker covers that audience with less work.
 - **Flatpak / Snap / Nix** — disproportionate weight for a daemon.

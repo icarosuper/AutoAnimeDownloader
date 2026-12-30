@@ -27,6 +27,7 @@ src/internal/
   datadir/           → The data dir path (~/.autoAnimeDownloader, %APPDATA%\.autoAnimeDownloader) — leaf package
   diagnostics/       → Bug report bundle (redacted environment, config, log) and the crash file lifecycle
   tray/              → System tray icon (fyne/systray); owns the main thread on macOS
+  autostart/         → Windows start at login (HKCU Run key); a no-op elsewhere
   launchd/           → Label of the macOS user agent, shared by cli and diagnostics — leaf package
   version/           → Build-time version injection via ldflags
   updates/           → Asks GitHub for the latest release once a day (`check_for_updates`); Latest() feeds /status
@@ -798,7 +799,17 @@ the file by hand ([decisions/102](decisions/102-the-bug-report-has-no-backend-co
   CGO-less build compiling (CI enforces it in `build.yml`). On Linux the daemon only starts the
   tray with a non-empty `DISPLAY`; `AAD_DISABLE_TRAY=1` turns it off anywhere. On macOS `RunMain`
   gives it the main thread and moves the daemon to a goroutine
-  ([decisions/142](decisions/142-on-macos-the-daemon-runs-in-a-goroutine-and-the.md)). "Report a problem" opens `#/report` in the browser
+  ([decisions/142](decisions/142-on-macos-the-daemon-runs-in-a-goroutine-and-the.md)). "Report a problem" opens
+  `#/report` in the browser. The icon is
+  `icon.ico` on Windows and `icon.png` elsewhere: systray loads the bytes as an ICO on Windows and
+  decodes them as PNG on Linux, so neither file works on both. "Start with Windows" shows only on
+  Windows, and not in a `dev` build
+- **`autostart/`** — Windows start at login, through the `HKCU` Run key: off until the user turns it
+  on in the tray. An existing entry follows an update to its new file name at boot
+  ([decisions/143](decisions/143-windows-start-at-login-is-opt-out-only-off-is.md)). The Windows
+  daemon is a GUI binary with no console, and opening it again while it runs only opens the web UI
+  ([decisions/145](decisions/145-a-second-windows-daemon-on-the-same-data-dir-opens.md))
+  ([decisions/144](decisions/144-the-windows-daemon-is-a-gui-binary-the-log-file-is.md))
 - **`frontend/embed.go`** — `//go:embed dist/*`. `dist/` has to exist **before** `go build`, which
   is why the frontend always builds first
 

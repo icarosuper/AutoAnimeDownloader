@@ -154,3 +154,6 @@ do not edit by hand.
 - [**#140** — Files nothing owns are reported, never deleted, and only from the download folder](140-files-nothing-owns-are-reported-never-deleted-and.md)
 - [**#141** — The Manual filter shows manual episodes whatever user is picked](141-the-manual-filter-shows-manual-episodes-whatever.md)
 - [**#142** — On macOS the daemon runs in a goroutine and the tray owns the main thread](142-on-macos-the-daemon-runs-in-a-goroutine-and-the.md)
+- [**#143** — Windows start at login is off until the user turns it on, and the Run value is the only state](143-windows-start-at-login-is-opt-out-only-off-is.md)
+- [**#144** — The Windows daemon is a GUI binary: the logger writes to every destination even when one fails, and it never spawns a console program](144-the-windows-daemon-is-a-gui-binary-the-log-file-is.md)
+- [**#145** — A second Windows daemon on the same data dir opens the web UI and exits, detected by a named mutex](145-a-second-windows-daemon-on-the-same-data-dir-opens.md)
