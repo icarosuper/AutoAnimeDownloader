@@ -7,7 +7,7 @@
 #   decision.sh refs <N>          every reference to entry N in the repo
 #   decision.sh about <file>...   entries that name these files or that they cite (review shortlist)
 #   decision.sh index             regenerate index.md from the files' headings
-#   decision.sh check             headings match filenames, index is current, every link resolves
+#   decision.sh check             headings match filenames, numbers are unique, index is current, links resolve
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
@@ -114,6 +114,10 @@ check)
 		n="$(num_of "$f")"
 		head -1 "$DIR/$f" | grep -qE "^# $n\. " || { echo "$f: first line is not '# $n. <title>'" >&2; bad=1; }
 	done < <(entries)
+	# Two worktrees can each create the same next number.
+	while IFS= read -r n; do
+		echo "two entries have the number $n" >&2; bad=1
+	done < <(entries | cut -c1-3 | uniq -d)
 	diff -q <(render_index) "$INDEX" >/dev/null || { echo "index.md is stale: run decision.sh index" >&2; bad=1; }
 	# Every link to a decision file, anywhere in the repo, must resolve.
 	cd "$ROOT"
@@ -121,8 +125,10 @@ check)
 		dir="$(dirname "$src")"
 		[ -e "$dir/$target" ] || { echo "$src: broken link $target" >&2; bad=1; }
 	done < <(git ls-files -co --exclude-standard -- '*.md' | grep -v node_modules | while IFS= read -r f; do
+		[ -f "$f" ] || continue # deleted, not committed yet
 		# Inline code is an example, not a link: drop it before looking.
-		sed 's/`[^`]*`//g' "$f" | grep -oE '\]\([^)#[:space:]]*[0-9]{3}-[a-z0-9-]+\.md' | sed -E "s|^\]\(|$f:|"
+		# A file with no link makes grep exit 1; under pipefail that would end the whole scan.
+		sed 's/`[^`]*`//g' "$f" | { grep -oE '\]\([^)#[:space:]]*[0-9]{3}-[a-z0-9-]+\.md' || true; } | sed -E "s|^\]\(|$f:|"
 	done)
 	[ "$bad" = 0 ] && echo "ok: $(entries | wc -l) entries, index current, links resolve"
 	exit "$bad"

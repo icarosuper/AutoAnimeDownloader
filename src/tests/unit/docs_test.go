@@ -87,6 +87,65 @@ func TestDecisionsCheckPasses(t *testing.T) {
 	}
 }
 
+// The script runs in a scratch repo: check used to stop at the first file without a link and say ok.
+// Its one entry is 134 because the header of every generated index links to it.
+func TestDecisionsCheckFindsProblems(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash not available")
+	}
+	script := filepath.Join(repoRoot(t), ".claude/skills/record-decision/decision.sh")
+
+	for _, tc := range []struct{ name, file, content, want string }{
+		{"nothing wrong", "z.md", "[ok](docs/agents/decisions/134-each-decision-is-its-own-numbered-file-and-the.md)\n", ""},
+		{"broken link after a file without links", "z.md", "[x](docs/agents/decisions/043-nope.md)\n", "z.md: broken link"},
+		{"repeated number", "docs/agents/decisions/134-other.md", "# 134. Other\n", "two entries have the number 134"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			run := func(name string, args ...string) (string, error) {
+				cmd := exec.Command(name, args...)
+				cmd.Dir = dir
+				out, err := cmd.CombinedOutput()
+				return string(out), err
+			}
+			if err := os.MkdirAll(filepath.Join(dir, "docs/agents/decisions"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			for name, content := range map[string]string{
+				"a.md": "no links here\n",
+				"docs/agents/decisions/134-each-decision-is-its-own-numbered-file-and-the.md": "# 134. First\n",
+				tc.file: tc.content,
+			} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if out, err := run("git", "init", "-q"); err != nil {
+				t.Fatalf("git init: %v\n%s", err, out)
+			}
+			// A tracked file that was deleted is still listed by git, and must not end the scan either.
+			deleted := filepath.Join(dir, "b.md")
+			if err := os.WriteFile(deleted, nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := run("git", "add", "b.md"); err != nil {
+				t.Fatalf("git add: %v\n%s", err, out)
+			}
+			if err := os.Remove(deleted); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := run("bash", script, "index"); err != nil {
+				t.Fatalf("index: %v\n%s", err, out)
+			}
+
+			out, err := run("bash", script, "check")
+			if (err != nil) != (tc.want != "") || !strings.Contains(out, tc.want) {
+				t.Errorf("err=%v, want %q in the output:\n%s", err, tc.want, out)
+			}
+		})
+	}
+}
+
 var (
 	decisionCite    = regexp.MustCompile(`decisions/(\d{3})\b`)
 	nonCanonicalCit = regexp.MustCompile(`(?i)\bdecisions?(\.md)? ?#\d+`)
