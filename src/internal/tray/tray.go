@@ -78,6 +78,7 @@ func (tm *TrayManager) onReady() {
 	// A nil channel never fires, so the select below needs no branch when the option is hidden.
 	var mAutostart *systray.MenuItem
 	var autostartClicked chan struct{}
+	var autostartSettled <-chan time.Time
 	if autostart.Available() {
 		on, err := autostart.Enabled()
 		if err != nil {
@@ -85,6 +86,9 @@ func (tm *TrayManager) onReady() {
 		}
 		mAutostart = systray.AddMenuItemCheckbox("Start at login", "Starts the app when you log in", on)
 		autostartClicked = mAutostart.ClickedCh
+		// On macOS the CLI enables the agent for a moment to start the daemon (decisions/146), and
+		// the state read above may be from that moment.
+		autostartSettled = time.After(5 * time.Second)
 		systray.AddSeparator()
 	}
 
@@ -102,6 +106,10 @@ func (tm *TrayManager) onReady() {
 				tm.openURL(daemon.WebUIURL(tm.apiPort, "/#/report"))
 			case <-autostartClicked:
 				tm.toggleAutostart(mAutostart)
+			case <-autostartSettled:
+				if on, err := autostart.Enabled(); err == nil {
+					showChecked(mAutostart, on)
+				}
 			case <-mQuit.ClickedCh:
 				systray.Quit()
 				return
@@ -121,12 +129,16 @@ func (tm *TrayManager) toggleAutostart(item *systray.MenuItem) {
 		logger.Logger.Error().Err(err).Bool("start_at_login", on).Msg("Failed to change start at login")
 		return
 	}
+	showChecked(item, on)
+	logger.Logger.Info().Bool("start_at_login", on).Msg("Start at login changed from the tray")
+}
+
+func showChecked(item *systray.MenuItem, on bool) {
 	if on {
 		item.Check()
 	} else {
 		item.Uncheck()
 	}
-	logger.Logger.Info().Bool("start_at_login", on).Msg("Start at login changed from the tray")
 }
 
 func (tm *TrayManager) openWebUI() {
