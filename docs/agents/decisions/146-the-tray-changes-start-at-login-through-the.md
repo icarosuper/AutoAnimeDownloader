@@ -1,8 +1,9 @@
 # 146. The tray changes start at login through the installed service, and the system holds the only state
 
 **Location:** `internal/autostart/` — `systemd.go`, `launchd.go`; `internal/cli/launchd.go` —
-`withAgentEnabled`; `internal/tray/tray.go` — `onReady`; the install targets in `infra/linux/Makefile` and `infra/macos/Makefile`. Windows
-is in decisions/143. Pinned by the `TestSystemdUnit*`, `TestLaunchdAgent*`, `TestOptionIsHidden*` `TestSetEnabledFails*` and
+`withAgentEnabled`; `internal/tray/tray.go` — `onReady`; the install targets in
+`infra/linux/Makefile` and `infra/macos/Makefile`. Windows is in decisions/143. Pinned by the
+`TestSystemdUnit*`, `TestLaunchdAgent*`, `TestOptionIsHidden*`, `TestSetEnabledFails*` and
 `TestWithAgentEnabled*` tests.
 
 **What it looks like:** the checkbox runs `systemctl` and `launchctl` and saves nothing in
@@ -19,7 +20,7 @@ and disables it again; the installers ask for the old state before enabling.
 - launchd refuses to load a disabled agent, even by hand. Without the workaround, turning the option
   off would break `autoanimedownloader start` after a `stop` or a new login. The agent is enabled only
   around the `launchctl` call, and Ctrl+C can't skip disabling it again (`withAgentEnabled`). The tray
-  reads the state again a few seconds after starting, in case it read it at that moment.
+  reads the state again each time its menu opens, so it never keeps a value from that moment.
 - `SetEnabled` reads the state back: a unit enabled for every user (`systemctl --global`) stays on
   after a successful `disable`, and the checkbox must not say otherwise.
 - `make install-user` is also the update. Enabling every time would undo the user's choice, so an

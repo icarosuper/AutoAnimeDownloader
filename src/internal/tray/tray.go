@@ -78,7 +78,7 @@ func (tm *TrayManager) onReady() {
 	// A nil channel never fires, so the select below needs no branch when the option is hidden.
 	var mAutostart *systray.MenuItem
 	var autostartClicked chan struct{}
-	var autostartSettled <-chan time.Time
+	var menuOpened <-chan struct{}
 	if autostart.Available() {
 		on, err := autostart.Enabled()
 		if err != nil {
@@ -86,9 +86,9 @@ func (tm *TrayManager) onReady() {
 		}
 		mAutostart = systray.AddMenuItemCheckbox("Start at login", "Starts the app when you log in", on)
 		autostartClicked = mAutostart.ClickedCh
-		// On macOS the CLI enables the agent for a moment to start the daemon (decisions/146), and
-		// the state read above may be from that moment.
-		autostartSettled = time.After(5 * time.Second)
+		// The state can change outside the tray: from a terminal, or for a moment while the macOS CLI
+		// starts the daemon (decisions/146). Windows never sends this.
+		menuOpened = systray.TrayOpenedCh
 		systray.AddSeparator()
 	}
 
@@ -106,7 +106,7 @@ func (tm *TrayManager) onReady() {
 				tm.openURL(daemon.WebUIURL(tm.apiPort, "/#/report"))
 			case <-autostartClicked:
 				tm.toggleAutostart(mAutostart)
-			case <-autostartSettled:
+			case <-menuOpened:
 				if on, err := autostart.Enabled(); err == nil {
 					showChecked(mAutostart, on)
 				}
