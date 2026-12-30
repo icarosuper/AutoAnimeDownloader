@@ -2,10 +2,13 @@ package cli
 
 import (
 	"AutoAnimeDownloader/src/internal/launchd"
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLaunchdPrintShowsProcess(t *testing.T) {
@@ -32,6 +35,43 @@ func TestStopsWithLaunchd(t *testing.T) {
 		if got := stopsWithLaunchd(tc.loaded, tc.running, func() bool { return tc.aliveByPID }); got != tc.want {
 			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+func TestWithAgentEnabledKeepsStartAtLoginOff(t *testing.T) {
+	interrupt := func() error {
+		self, err := os.FindProcess(os.Getpid())
+		if err != nil {
+			return err
+		}
+		if err := self.Signal(os.Interrupt); err != nil {
+			return err
+		}
+		time.Sleep(50 * time.Millisecond)
+		return nil
+	}
+	for name, start := range map[string]func() error{
+		"started":     func() error { return nil },
+		"failed":      func() error { return errors.New("bootstrap failed") },
+		"interrupted": interrupt,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if name == "interrupted" && runtime.GOOS == "windows" {
+				t.Skip("a process can't send itself an interrupt on Windows")
+			}
+			on, during := false, false
+			err := withAgentEnabled(
+				func() (bool, error) { return on, nil },
+				func(v bool) error { on = v; return nil },
+				func() error { during = on; return start() },
+			)
+			if !during || on {
+				t.Errorf("enabled while starting=%v, after=%v; want true, false", during, on)
+			}
+			if (err != nil) != (name != "started") {
+				t.Errorf("err=%v", err)
+			}
+		})
 	}
 }
 

@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -59,22 +61,19 @@ func isRunningWithLaunchd() bool {
 	return running
 }
 
-func startWithLaunchd() (err error) {
-	// launchd refuses to load a disabled agent, which is how start at login is turned off
-	// (decisions/146): enable it only while it starts.
-	if on, stateErr := autostart.Enabled(); stateErr == nil && !on {
-		if err := autostart.SetEnabled(true); err != nil {
-			return err
-		}
-		defer func() { err = errors.Join(err, autostart.SetEnabled(false)) }()
-	}
-
+func startWithLaunchd() error {
 	args := []string{"bootstrap", launchd.Domain(), launchd.PlistPath()}
 	if loaded, _ := launchdState(); loaded {
 		args = []string{"kickstart", launchd.Target()}
 	}
-	if output, err := exec.Command("launchctl", args...).CombinedOutput(); err != nil {
-		return fmt.Errorf("failed to start daemon with launchctl: %w: %s", err, strings.TrimSpace(string(output)))
+	err := withAgentEnabled(autostart.Enabled, autostart.SetEnabled, func() error {
+		if output, err := exec.Command("launchctl", args...).CombinedOutput(); err != nil {
+			return fmt.Errorf("failed to start daemon with launchctl: %w: %s", err, strings.TrimSpace(string(output)))
+		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 
 	// A daemon that dies on startup is still alive right after launchctl returns.
@@ -83,6 +82,31 @@ func startWithLaunchd() (err error) {
 		return fmt.Errorf("daemon agent failed to start")
 	}
 	return nil
+}
+
+// withAgentEnabled runs start with the agent enabled: launchd refuses to load a disabled one, which is
+// how start at login is turned off (decisions/146). It is disabled again right after, and Ctrl+C
+// can't skip that, or start at login would silently come back on.
+func withAgentEnabled(enabled func() (bool, error), set func(on bool) error, start func() error) error {
+	if on, err := enabled(); err != nil || on {
+		return start()
+	}
+
+	interrupted := make(chan os.Signal, 1)
+	signal.Notify(interrupted, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(interrupted)
+
+	err := set(true)
+	if err == nil {
+		err = start()
+	}
+	err = errors.Join(err, set(false))
+	select {
+	case <-interrupted:
+		return errors.Join(err, errors.New("interrupted"))
+	default:
+		return err
+	}
 }
 
 // stopWithLaunchd unloads the agent instead of killing the process, which launchd could restart. With

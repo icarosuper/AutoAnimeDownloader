@@ -34,12 +34,11 @@ install-user: stop-agent
 	@echo "Installing launchd user agent..."
 	@sed 's|@BIN_DIR@|$(INSTALL_DIR)|g' $(PLIST) > "$(AGENTS_DIR)/$(PLIST)"
 	@# launchd refuses to load a disabled agent, so one the user turned off (menu bar icon) is enabled
-	@# only while it starts: an update keeps start at login off.
+	@# only while it starts: an update keeps start at login off, even when interrupted.
 	@OFF=$$(launchctl print-disabled $(DOMAIN) | grep -E '"$(LABEL)" => (disabled|true)' || true); \
+	if [ -n "$$OFF" ]; then trap 'launchctl disable $(DOMAIN)/$(LABEL)' EXIT; trap 'exit 130' INT TERM; fi; \
 	launchctl enable $(DOMAIN)/$(LABEL); \
-	launchctl bootstrap $(DOMAIN) "$(AGENTS_DIR)/$(PLIST)"; STATUS=$$?; \
-	if [ -n "$$OFF" ]; then launchctl disable $(DOMAIN)/$(LABEL); fi; \
-	exit $$STATUS
+	launchctl bootstrap $(DOMAIN) "$(AGENTS_DIR)/$(PLIST)"
 	@echo ""
 	@echo "Installation complete!"
 	@echo "Daemon installed in $(INSTALL_DIR)/$(DAEMON_BINARY)"
