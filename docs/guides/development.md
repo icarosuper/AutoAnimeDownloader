@@ -70,7 +70,8 @@ mock AniList/Nyaa, so it never touches your real installation. Open http://local
 `make dev` and `ENVIRONMENT=dev go run ./src/cmd/daemon` run against your **real** data dir
 (`~/.autoAnimeDownloader`, or `%APPDATA%\.autoAnimeDownloader` on Windows) and the real
 AniList/Nyaa — only use them when that's what you want. `make dev` builds the frontend and both
-binaries into `build/` and starts the daemon through the CLI; there is no hot reload.
+binaries into `build/`, stops the daemon that is running and runs the new one in the terminal until
+Ctrl+C; there is no hot reload. An installed daemon stays stopped until `autoanimedownloader start`.
 
 ## Testing
 
