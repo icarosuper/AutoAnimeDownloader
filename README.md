@@ -157,7 +157,8 @@ make install-user
 ```
 
 This installs the daemon, the CLI and a launchd user agent, which starts the daemon now and at every
-login. Open the web UI at **http://localhost:8091** or from the icon in the menu bar. macOS may ask
+login (uncheck "Start at login" in the menu bar icon to change that, updates respect it). Open the web
+UI at **http://localhost:8091** or from the icon in the menu bar. macOS may ask
 for permission when the library is on an external drive or in Desktop, Documents or Downloads.
 
 **Uninstall:** `make uninstall-user` in the extracted directory.
@@ -250,9 +251,10 @@ Full field-by-field reference: [Config Reference](docs/agents/config.md).
 ## Troubleshooting
 
 **Daemon won't start**
-- Check if port 8091 is in use: `ss -tlnp | grep 8091`
+- Check if port 8091 is in use: `ss -tlnp | grep 8091` (Linux) or `lsof -nP -iTCP:8091 -sTCP:LISTEN` (macOS)
 - Make sure the completed anime path is set
-- Check service logs: `systemctl --user status autoanimedownloader`
+- Check the service: `systemctl --user status autoanimedownloader` (Linux) or `launchctl print gui/$(id -u)/io.github.icarosuper.autoanimedownloader` (macOS)
+- Read the log: `~/.autoAnimeDownloader/daemon.log` (Linux and macOS) or `%APPDATA%\.autoAnimeDownloader\daemon.log` (Windows)
 
 **Downloaded but nothing shows up in the library**
 - The library filesystem must support hardlinks (exFAT/FAT32 and some SMB shares don't) — the daemon rejects such a path on save
