@@ -11,9 +11,9 @@ Anything not tied to a specific release — problems and features alike — live
 
 The order follows a single rule: **nothing that stamps the project's name ships before the rename**
 (Windows installer, ghcr image, README, social preview, landing page), otherwise it's a double
-migration. If presenting the repo to employers gets urgent, `v3.0.0` can move up ahead of `v2.14.0`.
+migration. If presenting the repo to employers gets urgent, `v3.0.0` can move up ahead of `v2.15.0`.
 
-## `v2.14.0` — dashboard recents
+## `v2.15.0` — dashboard recents
 
 A shelf of just-landed, still-unwatched episodes on Status, and last-check rows that open the
 anime. Independent of the picker; does not wait for the `v3.0.0` UI overhaul.
@@ -21,7 +21,7 @@ anime. Independent of the picker; does not wait for the `v3.0.0` UI overhaul.
 - Recents shelf, clickable last-check rows. Spec designed on 2026-10-23:
   [dashboard-recent-shelf](superpowers/specs/2026-10-23-dashboard-recent-shelf-design.md).
 
-## `v2.15.0` — episode torrent picker
+## `v2.16.0` — episode torrent picker
 
 - Pick torrent when downloading / redownloading a single episode — same screen as the
   whole-title picker in `v2.7.0`, singles search instead of packs. Own spec; do not start
