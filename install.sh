@@ -21,11 +21,11 @@ OS=$(uname -s)
 # macOS only ships sha256sum from version 15 on.
 case "$OS" in
 Linux) SHA256=sha256sum ;;
-Darwin) SHA256=shasum ;;
+Darwin) SHA256="shasum -a 256" ;;
 *) die "only Linux and macOS are supported by this script (Windows: download the .exe from the releases page)" ;;
 esac
 
-for bin in curl unzip "$SHA256" make; do
+for bin in curl unzip "${SHA256%% *}" make; do
 	command -v "$bin" >/dev/null 2>&1 || die "'$bin' is required but not installed"
 done
 # On a Mac without the developer tools, make exists but only opens a dialog offering them.
@@ -53,7 +53,6 @@ echo "Downloading $ZIP..."
 curl -fsSL -o "$TMP/$ZIP" "$ZIP_URL" || die "failed to download $ZIP_URL"
 curl -fsSL -o "$TMP/$ZIP.sha256" "$ZIP_URL.sha256" || die "failed to download $ZIP_URL.sha256"
 
-[ "$SHA256" = sha256sum ] || SHA256="shasum -a 256"
 (cd "$TMP" && $SHA256 -c "$ZIP.sha256" >/dev/null) || die "checksum mismatch for $ZIP, aborting"
 unzip -q "$TMP/$ZIP" -d "$TMP"
 
