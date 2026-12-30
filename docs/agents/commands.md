@@ -28,18 +28,19 @@ three `test:*` scripts) therefore chains `bun run i18n:compile` first — never 
 `vite`/`vitest`/`playwright` directly or the imports of `lib/i18n/messages.js` fail to
 resolve.
 
-## Full Platform Builds (Docker required)
+## Full Platform Builds (Docker required, except macOS)
 
 ```bash
 make build                          # build all platforms
 make build PLATFORM=linuxamd64      # linux x86_64
 make build PLATFORM=linuxarm64      # linux ARM64
 make build PLATFORM=windows         # windows amd64
+make build PLATFORM=macos           # macOS universal; native, only on a Mac (part of `make build` there)
 
 make package PLATFORM=linuxamd64    # package already-built binaries
 make release PLATFORM=linuxamd64    # build + package in one step
 
-# The actual Docker logic lives in scripts/build.sh <platform> <version>
+# The actual build logic lives in scripts/build.sh <platform> <version>
 # Makefile delegates to it — don't add build logic directly to Makefile targets
 ```
 
@@ -47,7 +48,8 @@ make release PLATFORM=linuxamd64    # build + package in one step
 
 The Linux install targets are **not** in this Makefile — they ship inside the release zip
 (`infra/linux/Makefile`): `make install-user` / `sudo make install-global`, and the matching
-`uninstall-user` / `uninstall-global`. `install.sh` at the repo root is the `curl | bash` wrapper:
+`uninstall-user` / `uninstall-global`. macOS has its own (`infra/macos/Makefile`), only
+`install-user` / `uninstall-user`. `install.sh` at the repo root is the `curl | bash` wrapper:
 it downloads the latest release zip, checks its `.sha256` and runs `install-user`.
 
 ## Running the Daemon
@@ -70,7 +72,8 @@ kill "$(cat .sandbox/sandbox.pid)"   # stop it from another shell — TERM, not 
 starts the daemon with `HOME=.sandbox/home` (so the data dir is a scratch copy, **wiped on every
 start** — everything in `.sandbox/` is, except `.sandbox/reports/`, where a browser check leaves its
 screenshots and videos), `ANILIST_API_URL`/`NYAA_URL` pointing at the mocks, `AAD_DISABLE_DHT=1` (DHT binds the fixed
-`7246/udp`, which the user's real daemon holds) and `DISPLAY`/`WAYLAND_DISPLAY` unset.
+`7246/udp`, which the user's real daemon holds) and no tray icon
+(`DISPLAY`/`WAYLAND_DISPLAY` unset, `AAD_DISABLE_TRAY=1`).
 It writes `config.json` before boot, which is what makes it skip first boot — otherwise the daemon
 would `xdg-open` a tab on the desktop. Logs land in `.sandbox/daemon.out` and `.sandbox/mock-*.log`.
 It is not under `runtime/`: the Docker integration suite creates that directory as root.

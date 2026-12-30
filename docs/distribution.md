@@ -10,6 +10,9 @@ How the app is installed today and what is worth adding. Ordered by return on ef
   this bump, are in the [release skill](../.claude/skills/release/SKILL.md)
 - **GitHub Releases zip** + `make install-user` / `sudo make install-global` (`infra/linux/Makefile`),
   or `install.sh` (curl | bash) wrapping the same `install-user` — see section 2
+- **macOS** — one universal zip with `make install-user` (`infra/macos/Makefile`): binaries in
+  `~/.local/bin` and a launchd user agent. `install.sh` covers it too. Signed ad hoc, not notarized,
+  so a zip downloaded by the browser needs its quarantine attribute removed; `curl` does not set it
 - **Windows** — a standalone exe, runs in the tray with no window, no service and no installer
 
 None of these gives **automatic updates**. That's the main gap, not the lack of a one-liner.
@@ -57,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/icarosuper/AutoAnimeDownloader/mast
 ```
 
 It shipped before the ghcr image: it depends on neither. It reads the latest release from the
-GitHub API, picks the zip by its `_Linux_x86_v` / `_Linux_Arm64_v` suffix (so the project prefix in
+GitHub API, picks the zip by its `_Linux_x86_v` / `_Linux_Arm64_v` / `_macOS_v` suffix (so the project prefix in
 the asset name can change in the rename without breaking it), checks the `.sha256` that `release.yml`
 already publishes, and runs the `Makefile` inside the zip.
 
@@ -70,10 +73,11 @@ replaces the binaries and starts it).
 - **`go install`** — doesn't work. `dist/` is gitignored and the `//go:embed dist/*`
   (`src/internal/frontend/embed.go`) breaks without the bun build first. It would only work by
   committing `dist/`, which isn't worth it.
-- **Homebrew** — there's no macOS build. Nothing to gain today.
+- **Homebrew** — discarded when there was no macOS build. There is one now, so a tap is worth
+  reevaluating; it would bring updates through `brew upgrade`.
 - **Scoop / Winget** — Scoop is a JSON file in a bucket, cheap. Windows today is a single exe that
-  runs in the tray and can start at login (off by default), with no installer; wait for the "proper Windows
-  release" section in the TODO before picking a package manager.
+  runs in the tray and can start at login (off by default), with no installer; wait for the "proper
+  Windows release" section in the TODO before picking a package manager.
 - **.deb / .rpm (nfpm)** — covers Debian/Ubuntu/Fedora with `apt install ./x.deb`, but without a
   hosted repo there are no automatic updates either. Docker covers that audience with less work.
 - **Flatpak / Snap / Nix** — disproportionate weight for a daemon.

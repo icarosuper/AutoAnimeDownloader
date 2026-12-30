@@ -15,7 +15,7 @@ paths=('*.go' 'go.mod' 'go.sum' '*.md' 'src/internal/daemon/testdata/**' '.claud
 fingerprint=$({
   git diff HEAD -- "${paths[@]}"
   git ls-files -z --others --exclude-standard -- "${paths[@]}" | xargs -0 -r cat
-} | sha256sum | cut -d' ' -f1)
+} | git hash-object --stdin)
 
 state=.claude/hooks/.last-green
 [ "$(cat "$state" 2>/dev/null)" = "$fingerprint" ] && exit 0

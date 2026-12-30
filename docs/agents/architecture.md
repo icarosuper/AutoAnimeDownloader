@@ -26,8 +26,9 @@ src/internal/
   logger/            → zerolog-based structured logger (console + rotating file)
   datadir/           → The data dir path (~/.autoAnimeDownloader, %APPDATA%\.autoAnimeDownloader) — leaf package
   diagnostics/       → Bug report bundle (redacted environment, config, log) and the crash file lifecycle
-  tray/              → System tray icon (fyne/systray)
+  tray/              → System tray icon (fyne/systray); owns the main thread on macOS
   autostart/         → Windows start at login (HKCU Run key); a no-op elsewhere
+  launchd/           → Label of the macOS user agent, shared by cli and diagnostics — leaf package
   version/           → Build-time version injection via ldflags
   updates/           → Asks GitHub for the latest release once a day (`check_for_updates`); Latest() feeds /status
 src/tests/
@@ -784,15 +785,22 @@ the file by hand ([decisions/102](decisions/102-the-bug-report-has-no-backend-co
 - **`logger/`** — zerolog, console + rotating `daemon.log`. `InitDebug` sends the trace to another
   file, so that `--debug-anime` never touches `~/.autoAnimeDownloader`
 - **`version/`** — `Version`, `"dev"` by default, overridden by ldflags
-- **`cli/`** — daemon lifecycle control for the CLI binary (`cmd/cli` is the only importer). Two
-  paths, in this order: a systemd **user** unit and, if it isn't installed, a PID file. **There is no
+- **`cli/`** — daemon lifecycle control for the CLI binary (`cmd/cli` is the only importer). Three
+  paths, in this order: a systemd **user** unit, a launchd user agent (macOS, `launchd.go`) and, if
+  neither is installed, a PID file. Stopping the agent unloads it (`bootout`) and it returns at the
+  next login; Quit in the menu bar leaves it loaded, so start uses `kickstart` then. Stop also
+  unloads an agent with no process, which may be crash-looping, unless the PID file shows a daemon
+  started by hand. **There is no
   Windows Service Manager integration** — it existed, calling `sc`/`net`, but nothing in the repo
   installs that service (`development.md` says a Windows service isn't supported) and
   `package-windows` doesn't even ship the CLI binary, so all three paths were unreachable in every
   published artifact. On Windows the PID file applies
 - **`tray/`** — build-tagged: the real implementation needs CGO, so `tray_stub.go` keeps the
   CGO-less build compiling (CI enforces it in `build.yml`). On Linux the daemon only starts the
-  tray with a non-empty `DISPLAY`. "Report a problem" opens `#/report` in the browser. The icon is
+  tray with a non-empty `DISPLAY`; `AAD_DISABLE_TRAY=1` turns it off anywhere. On macOS `RunMain`
+  gives it the main thread and moves the daemon to a goroutine
+  ([decisions/142](decisions/142-on-macos-the-daemon-runs-in-a-goroutine-and-the.md)). "Report a problem" opens
+  `#/report` in the browser. The icon is
   `icon.ico` on Windows and `icon.png` elsewhere: systray loads the bytes as an ICO on Windows and
   decodes them as PNG on Linux, so neither file works on both. "Start with Windows" shows only on
   Windows, and not in a `dev` build

@@ -7,6 +7,7 @@
 | `ENVIRONMENT` | `"dev"` | `cmd/daemon/main.go` | Set to `dev` for formatted console logs. Any other value = production JSON logs |
 | `PORT` | `":8091"` | `cmd/daemon/main.go`, `daemon/helpers.go` | HTTP listen address. Prefix `:` auto-added if missing |
 | `AAD_DISABLE_DHT` | — | `torrents/sessionmanager.go` (`NewSessionManager`) | `1` = the embedded torrent client runs without DHT. DHT binds the fixed `7246/udp`, so two daemons on one machine fight over it and the second loses its torrent session. Set by `make sandbox`, never needed in production — without DHT a magnet whose trackers are down finds no peers. Any other value leaves DHT on |
+| `AAD_DISABLE_TRAY` | — | `cmd/daemon/main.go` | `1` = no tray icon, on any system. Set by `make sandbox`; useful on a Mac without a graphical session (SSH) |
 | `DISPLAY` | — | `cmd/daemon/main.go` | Linux only. System tray icon shown only when non-empty (graphical session) |
 
 ## Service Overrides
@@ -54,6 +55,7 @@ start. They are not read by the Go code, and they do nothing after the file exis
 |----------|-------|-------------|
 | `HOME` | `datadir/datadir.go` | Linux/macOS: base for `~/.autoAnimeDownloader/` |
 | `APPDATA` | `datadir/datadir.go` | Windows: base for `%APPDATA%\.autoAnimeDownloader\` |
+| `XPC_SERVICE_NAME` | `diagnostics/environment.go` | macOS: read only to say in a bug report that the daemon runs under launchd |
 | `INVOCATION_ID`, `XDG_CURRENT_DESKTOP`, `XDG_SESSION_TYPE` | `diagnostics/environment.go` | Read only to describe the machine in a bug report (running under systemd, desktop, session). They change no behavior |
 
 ## Test-Only

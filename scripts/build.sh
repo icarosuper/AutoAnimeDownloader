@@ -1,7 +1,8 @@
 #!/bin/bash
-# Builds a single platform via Docker and extracts the binaries.
+# Builds a single platform via Docker and extracts the binaries. macOS builds natively, on a Mac:
+# the menu bar icon needs Apple's SDK.
 # Usage: scripts/build.sh <platform> <version>
-# Platforms: linuxamd64 | linuxarm64 | windows
+# Platforms: linuxamd64 | linuxarm64 | windows | macos
 
 set -e
 
@@ -37,14 +38,22 @@ case "$PLATFORM" in
         DOCKER_IMAGE=aad-build-windows
         CONTAINER=aad-temp-windows
         ;;
+    macos)
+        BUILD_DIR=build/macos-universal
+        ;;
     *)
         echo -e "${RED}Unknown platform: $PLATFORM${NC}" >&2
-        echo -e "${YELLOW}Valid platforms: linuxamd64 linuxarm64 windows${NC}" >&2
+        echo -e "${YELLOW}Valid platforms: linuxamd64 linuxarm64 windows macos${NC}" >&2
         exit 1
         ;;
 esac
 
-if ! command -v docker >/dev/null 2>&1; then
+if [ "$PLATFORM" = "macos" ]; then
+    if [ "$(uname -s)" != "Darwin" ]; then
+        echo -e "${RED}Error: the macOS build only runs on macOS${NC}" >&2
+        exit 1
+    fi
+elif ! command -v docker >/dev/null 2>&1; then
     echo -e "${RED}Error: Docker is not installed or not in PATH${NC}" >&2
     exit 1
 fi
@@ -88,16 +97,46 @@ _extract_binaries() {
 }
 
 _generate_checksums() {
+    # macOS only ships sha256sum from version 15 on.
+    local sha256=sha256sum binary
+    command -v sha256sum >/dev/null 2>&1 || sha256="shasum -a 256"
     cd "$BUILD_DIR"
-    if [ "$PLATFORM" = "windows" ]; then
-        sha256sum autoanimedownloader-daemon.exe > autoanimedownloader-daemon.exe.sha256 2>/dev/null || true
-        sha256sum autoanimedownloader.exe > autoanimedownloader.exe.sha256 2>/dev/null || true
-    else
-        sha256sum autoanimedownloader-daemon > autoanimedownloader-daemon.sha256 2>/dev/null || true
-        sha256sum autoanimedownloader > autoanimedownloader.sha256 2>/dev/null || true
-    fi
+    for binary in autoanimedownloader-daemon autoanimedownloader; do
+        [ "$PLATFORM" != "windows" ] || binary=$binary.exe
+        [ -f "$binary" ] || continue
+        $sha256 "$binary" > "$binary.sha256"
+    done
     cd - > /dev/null
 }
+
+# One universal binary (Apple Silicon + Intel), so there is a single download.
+_build_macos() {
+    # The oldest macOS that Go 1.27 supports; without it, clang targets the build machine's version.
+    export MACOSX_DEPLOYMENT_TARGET=13.0
+    local ldflags="-w -s -X AutoAnimeDownloader/src/internal/version.Version=$VERSION"
+    local tmp binary package arch
+    tmp=$(mktemp -d)
+    for binary in autoanimedownloader-daemon:daemon autoanimedownloader:cli; do
+        package=${binary#*:}
+        binary=${binary%%:*}
+        for arch in arm64:arm64 amd64:x86_64; do
+            echo -e "${YELLOW}Building $binary (${arch%%:*})...${NC}"
+            CGO_ENABLED=1 GOOS=darwin GOARCH=${arch%%:*} CC="clang -arch ${arch#*:}" \
+                go build -trimpath -ldflags="$ldflags" -o "$tmp/$binary-${arch%%:*}" "./src/cmd/$package"
+        done
+        lipo -create -output "$BUILD_DIR/$binary" "$tmp/$binary-arm64" "$tmp/$binary-amd64"
+        # Apple Silicon refuses unsigned code. Ad hoc: no Apple developer account involved.
+        codesign --force --sign - "$BUILD_DIR/$binary"
+    done
+    rm -rf "$tmp"
+}
+
+if [ "$PLATFORM" = "macos" ]; then
+    _build_macos
+    _generate_checksums
+    echo -e "${GREEN}✓ $PLATFORM build complete: $BUILD_DIR${NC}"
+    exit 0
+fi
 
 # CI/CD always uses buildx; ARM64 requires it; everything else prefers classic locally
 if [ -n "$CI" ] || [ -n "$GITHUB_ACTIONS" ]; then

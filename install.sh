@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs (or updates) the latest release for the current user: binaries in ~/.local/bin and the
-# systemd user service, through the `make install-user` shipped inside the release zip.
+# systemd user service (a launchd agent on macOS), through the `make install-user` shipped inside the
+# release zip.
 #
 #   curl -fsSL https://raw.githubusercontent.com/icarosuper/AutoAnimeDownloader/master/install.sh | bash
 #
@@ -16,15 +17,24 @@ die() {
 	exit 1
 }
 
-[ "$(uname -s)" = "Linux" ] || die "only Linux is supported by this script (Windows: download the .exe from the releases page)"
+OS=$(uname -s)
+# macOS only ships sha256sum from version 15 on.
+case "$OS" in
+Linux) SHA256=sha256sum ;;
+Darwin) SHA256=shasum ;;
+*) die "only Linux and macOS are supported by this script (Windows: download the .exe from the releases page)" ;;
+esac
 
-for bin in curl unzip sha256sum make; do
+for bin in curl unzip "$SHA256" make; do
 	command -v "$bin" >/dev/null 2>&1 || die "'$bin' is required but not installed"
 done
+# On a Mac without the developer tools, make exists but only opens a dialog offering them.
+[ "$OS" != Darwin ] || xcode-select -p >/dev/null 2>&1 || die "make is required: run 'xcode-select --install' first"
 
-case "$(uname -m)" in
-x86_64 | amd64) ARCH=Linux_x86 ;;
-aarch64 | arm64) ARCH=Linux_Arm64 ;;
+case "$OS $(uname -m)" in
+Darwin\ *) ARCH=macOS ;; # one universal zip
+*\ x86_64 | *\ amd64) ARCH=Linux_x86 ;;
+*\ aarch64 | *\ arm64) ARCH=Linux_Arm64 ;;
 *) die "unsupported architecture: $(uname -m)" ;;
 esac
 
@@ -43,7 +53,8 @@ echo "Downloading $ZIP..."
 curl -fsSL -o "$TMP/$ZIP" "$ZIP_URL" || die "failed to download $ZIP_URL"
 curl -fsSL -o "$TMP/$ZIP.sha256" "$ZIP_URL.sha256" || die "failed to download $ZIP_URL.sha256"
 
-(cd "$TMP" && sha256sum -c --quiet "$ZIP.sha256") || die "checksum mismatch for $ZIP, aborting"
+[ "$SHA256" = sha256sum ] || SHA256="shasum -a 256"
+(cd "$TMP" && $SHA256 -c "$ZIP.sha256" >/dev/null) || die "checksum mismatch for $ZIP, aborting"
 unzip -q "$TMP/$ZIP" -d "$TMP"
 
 PKG_DIR="$TMP/${ZIP%.zip}"

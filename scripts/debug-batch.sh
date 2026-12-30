@@ -38,7 +38,7 @@ while read -r id _rest; do
 	[ -n "$id" ] && ids+=("$id")
 done < <(sed 's/#.*//' "$LIST" | tr -d '[:blank:]' | grep -E '^[0-9]+$')
 
-declare -A exit_code
+exit_code=() # sparse, by anime id: the bash 3.2 of macOS has no associative arrays
 i=0
 for id in "${ids[@]}"; do
 	exit_code[$id]=0
