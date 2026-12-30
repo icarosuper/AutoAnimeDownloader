@@ -125,11 +125,9 @@ check)
 		dir="$(dirname "$src")"
 		[ -e "$dir/$target" ] || { echo "$src: broken link $target" >&2; bad=1; }
 	done < <(git ls-files -co --exclude-standard -- '*.md' | grep -v node_modules | while IFS= read -r f; do
-		[ -f "$f" ] || continue # deleted, not committed yet
+		[ ! -f "$f" ] || printf '%s\0' "$f" # deleted, not committed yet
 		# Inline code is an example, not a link: drop it before looking.
-		# A file with no link makes grep exit 1; under pipefail that would end the whole scan.
-		sed 's/`[^`]*`//g' "$f" | { grep -oE '\]\([^)#[:space:]]*[0-9]{3}-[a-z0-9-]+\.md' || true; } | sed -E "s|^\]\(|$f:|"
-	done)
+	done | xargs -0 perl -ne 's/`[^`]*`//g; while (/\]\(([^)#\s]*[0-9]{3}-[a-z0-9-]+\.md)/g) { print "$ARGV:$1\n" }')
 	[ "$bad" = 0 ] && echo "ok: $(entries | wc -l) entries, index current, links resolve"
 	exit "$bad"
 	;;
