@@ -16,8 +16,9 @@ text=$(jq -r '.tool_input.new_string // .tool_input.content // ""' <<<"$input")
 
 # High-signal words only: accented function words and the -ção/-ções suffix. Plain words like
 # "para" or "com" collide with English and URLs.
-pattern='(*UCP)\b(não|são|também|então|você|está|já|até|porém|além|código|arquivo|usuário|\w+(ção|ções))\b'
-hits=$(LC_ALL=C.UTF-8 grep -inP "$pattern" <<<"$text" | head -n 8 || true)
+# perl, not `grep -P`: the grep macOS ships has no -P.
+pattern='\b(não|são|também|então|você|está|já|até|porém|além|código|arquivo|usuário|\w+(ção|ções))\b'
+hits=$(perl -CSDA -ne 'BEGIN { $re = shift } if (/$re/i) { print "$.:$_"; exit if ++$n == 8 }' "$pattern" <<<"$text")
 [ -n "$hits" ] || exit 0
 
 jq -n --arg file "$file" --arg hits "$hits" '{

@@ -11,7 +11,7 @@ jobs:
   build:
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -84,6 +84,46 @@ jobs:
 
       - name: Run torrent + files package tests
         run: go test -v ./src/internal/files/... ./src/internal/torrents/...
+
+  # The menu bar icon only exists with cgo on macOS, and it owns the main thread (decisions/142):
+  # a daemon that gets it wrong builds fine and dies on startup, so this starts the packaged one.
+  test-backend-macos:
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache: true
+
+      - name: Create fake frontend dist
+        run: |
+          mkdir -p src/internal/frontend/dist
+          echo "<html></html>" > src/internal/frontend/dist/index.html
+
+      - name: Run unit tests
+        run: go test ./src/tests/unit/... ./src/internal/... ./src/cmd/...
+
+      - name: Build and package
+        run: make release PLATFORM=macos VERSION=0.0.0
+
+      - name: Start and stop the packaged daemon
+        env:
+          PORT: "8093"
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          mkdir -p "$HOME/.autoAnimeDownloader"
+          echo '{"check_for_updates": false}' > "$HOME/.autoAnimeDownloader/config.json"
+          build/macos-universal/autoanimedownloader-daemon &
+          pid=$!
+          sleep 10
+          curl -fsS http://localhost:8093/api/v1/status
+          kill "$pid"
+          wait "$pid"
 
   test-backend-integration:
     runs-on: ubuntu-latest

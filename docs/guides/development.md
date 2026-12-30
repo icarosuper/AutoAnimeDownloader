@@ -29,6 +29,7 @@ AutoAnimeDownloader/
 │   │   ├── diagnostics/      # Bug-report bundle and crash files
 │   │   ├── datadir/          # Data-dir path (leaf package)
 │   │   ├── cli/              # Daemon process start/stop shared by the CLI
+│   │   ├── launchd/          # Label of the macOS user agent (leaf package)
 │   │   ├── updates/          # GitHub check for a newer release
 │   │   ├── version/          # Build-time version via ldflags
 │   │   ├── tray/             # System tray icon
@@ -39,6 +40,7 @@ AutoAnimeDownloader/
 │       └── mocks/           # Mock servers (Anilist, Nyaa)
 ├── docs/                     # Documentation
 ├── scripts/                  # Build, dev, and test scripts
+├── infra/macos/              # launchd agent, installer Makefile and README shipped in the macOS zip
 ├── infra/linux/              # systemd unit, desktop entry and the installer Makefile shipped in the release zip
 └── build/                    # Build outputs (gitignored)
 ```

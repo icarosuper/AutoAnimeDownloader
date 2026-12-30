@@ -1,13 +1,16 @@
 # Makefile for AutoAnimeDownloader
-# Cross-platform builds using Docker
+# Cross-platform builds using Docker (macOS builds natively, on a Mac)
 # Works on Linux, macOS, and WSL (Windows Subsystem for Linux)
 
 .PHONY: build package release clean help dev sandbox clear-data debug-anime debug-batch golden-record
-.PHONY: build-linuxamd64 build-linuxarm64 build-windows
-.PHONY: package-linuxamd64 package-linuxarm64 package-windows
-.PHONY: release-linuxamd64 release-linuxarm64 release-windows
+.PHONY: build-linuxamd64 build-linuxarm64 build-windows build-macos
+.PHONY: package-linuxamd64 package-linuxarm64 package-windows package-macos
+.PHONY: release-linuxamd64 release-linuxarm64 release-windows release-macos
 .PHONY: test test-backend test-backend-unit test-backend-integration
 .PHONY: test-frontend test-frontend-unit test-frontend-component test-frontend-smoke
+
+# macOS: /bin/sh there prints the "-e" of `echo -e`.
+SHELL := bash
 
 # Colors for output
 GREEN := \033[0;32m
@@ -19,16 +22,21 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/^v/
 
 # Platform support
 PLATFORMS := linuxamd64 linuxarm64 windows
+ifeq ($(shell uname -s),Darwin)
+  PLATFORMS += macos
+endif
 PLATFORM ?=
 
 # Build output directories
 BUILD_DIR_linuxamd64 := build/linux-amd64
 BUILD_DIR_linuxarm64 := build/linux-arm64
 BUILD_DIR_windows := build/windows-amd64
+BUILD_DIR_macos := build/macos-universal
 
 PACKAGE_NAME_linuxamd64 = AutoAnimeDownloader_Linux_x86_v$(VERSION)
 PACKAGE_NAME_linuxarm64 = AutoAnimeDownloader_Linux_Arm64_v$(VERSION)
 PACKAGE_NAME_windows = AutoAnimeDownloader_Windows_v$(VERSION)
+PACKAGE_NAME_macos = AutoAnimeDownloader_macOS_v$(VERSION)
 
 PACKAGES_DIR := build/packages
 
@@ -70,6 +78,7 @@ help:
 	@echo -e "  - $(YELLOW)linuxamd64$(NC)  (Linux AMD64)"
 	@echo -e "  - $(YELLOW)linuxarm64$(NC)  (Linux ARM64)"
 	@echo -e "  - $(YELLOW)windows$(NC)    (Windows AMD64)"
+	@echo -e "  - $(YELLOW)macos$(NC)      (macOS universal: Apple Silicon + Intel, built on a Mac)"
 	@echo ""
 	@echo -e "$(GREEN)Variables:$(NC)"
 	@echo -e "  $(YELLOW)VERSION=$(VERSION)$(NC)      - Version to embed in binaries"
@@ -133,10 +142,14 @@ build-linuxarm64:
 build-windows:
 	@bash scripts/build.sh windows "$(VERSION)"
 
+build-macos:
+	@bash scripts/build.sh macos "$(VERSION)"
+
 # Platform-specific release targets
 release-linuxamd64: build-linuxamd64 package-linuxamd64
 release-linuxarm64: build-linuxarm64 package-linuxarm64
 release-windows: build-windows package-windows
+release-macos: build-macos package-macos
 
 # Package targets (require binaries to exist — run make build or make release first)
 package-linuxamd64:
@@ -249,6 +262,24 @@ package-windows:
 	cd $(PACKAGES_DIR); \
 	sha256sum $$PACKAGE_NAME.exe > $$PACKAGE_NAME.exe.sha256; \
 	echo -e "$(GREEN)Created: $(PACKAGES_DIR)/$$PACKAGE_NAME.exe$(NC)\n"
+
+package-macos:
+	@echo -e "$(YELLOW)Packaging macOS...$(NC)\n"
+	@mkdir -p $(PACKAGES_DIR)
+	@bash -c ' \
+		PACKAGE_DIR=$$(mktemp -d); \
+		trap "rm -rf $$PACKAGE_DIR" EXIT INT TERM; \
+		PACKAGE_NAME=$(PACKAGE_NAME_macos); \
+		PACKAGES_DIR_ABS="$(CURDIR)/$(PACKAGES_DIR)"; \
+		mkdir -p $$PACKAGE_DIR/$$PACKAGE_NAME || exit 1; \
+		cp $(BUILD_DIR_macos)/autoanimedownloader-daemon $(BUILD_DIR_macos)/autoanimedownloader \
+			infra/macos/* $$PACKAGE_DIR/$$PACKAGE_NAME/ || exit 1; \
+		cd $$PACKAGE_DIR && \
+		rm -f $$PACKAGES_DIR_ABS/$$PACKAGE_NAME.zip && \
+		zip -r $$PACKAGES_DIR_ABS/$$PACKAGE_NAME.zip $$PACKAGE_NAME > /dev/null || exit 1; \
+		cd $$PACKAGES_DIR_ABS && \
+		shasum -a 256 $$PACKAGE_NAME.zip > $$PACKAGE_NAME.zip.sha256 || exit 1; \
+		printf "$(GREEN)Created: $(PACKAGES_DIR)/$$PACKAGE_NAME.zip$(NC)\n"'
 
 dev:
 	@bash scripts/dev.sh

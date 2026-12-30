@@ -75,7 +75,7 @@ gh run list --workflow=release.yml --limit 1          # find the run for vX.Y.Z
 gh run watch <run-id> --exit-status                   # run_in_background: true
 ```
 
-The workflow builds Linux amd64, Linux arm64 and Windows; commits
+The workflow builds Linux amd64, Linux arm64, macOS and Windows; commits
 `chore: update download links to vX.Y.Z` on `master` when the README asset names change; publishes
 the Release with the zips, the Windows exe, their `.sha256` files and generated notes. Failed →
 stop, show the failing job's log (`gh run view <run-id> --log-failed | tail -50`), and ask.

@@ -154,6 +154,11 @@ func IsRunning() (bool, error) {
 	if isSystemdAvailable() {
 		return isRunningWithSystemd()
 	}
+	// Running, not just installed: a daemon started by hand next to an idle agent is only in the PID
+	// file.
+	if isRunningWithLaunchd() {
+		return true, nil
+	}
 
 	// Fallback to PID file method
 	return isRunningWithPID()
@@ -171,6 +176,9 @@ func Start(daemonBinary string) error {
 	// Use systemd if available (Linux)
 	if isSystemdAvailable() {
 		return startWithSystemd()
+	}
+	if isLaunchdAvailable() {
+		return startWithLaunchd()
 	}
 
 	// Fallback to direct process start
@@ -233,6 +241,10 @@ func Stop() error {
 	// Use systemd if available (Linux)
 	if isSystemdAvailable() {
 		return stopWithSystemd()
+	}
+	loaded, agentRunning := launchdState()
+	if stopsWithLaunchd(loaded, agentRunning, func() bool { alive, _ := isRunningWithPID(); return alive }) {
+		return stopWithLaunchd()
 	}
 
 	// Fallback to PID file method

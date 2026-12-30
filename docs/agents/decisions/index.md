@@ -153,3 +153,4 @@ do not edit by hand.
 - [**#139** — A standalone's picker episodes are manual only until a list adopts the anime](139-a-standalones-picker-episodes-are-manual-only.md)
 - [**#140** — Files nothing owns are reported, never deleted, and only from the download folder](140-files-nothing-owns-are-reported-never-deleted-and.md)
 - [**#141** — The Manual filter shows manual episodes whatever user is picked](141-the-manual-filter-shows-manual-episodes-whatever.md)
+- [**#142** — On macOS the daemon runs in a goroutine and the tray owns the main thread](142-on-macos-the-daemon-runs-in-a-goroutine-and-the.md)
