@@ -129,7 +129,7 @@ func processAnimeEpisodes(
 	savedEpisodesMap := buildSavedEpisodesMap(savedEpisodes)
 	savedEpisodesFullMap := buildSavedEpisodesFullMap(savedEpisodes)
 
-	episodes := episodesToConsider(anime, savedEpisodes)
+	episodes := anilist.EpisodeList(anime, firstEpisodeToConsider(anime, savedEpisodes))
 	keepSet := buildWatchedKeepSet(configs.WatchedEpisodesToKeep, anime.Media.Id, episodes, savedEpisodesFullMap, anime.Progress)
 
 	totalEpisodes := mediaTotalEpisodes(anime)
@@ -907,16 +907,6 @@ func buildWatchedKeepSet(n int, animeID int, episodes []anilist.AiringNode, save
 		keepSet[key] = true
 	}
 	return keepSet
-}
-
-// episodesToConsider is the anime's episode list for this pass. A movie AniList gives no episode at
-// all gets episode 1, here and not after the selection: an empty selection also means downloaded,
-// watched, blocked or not aired, and making the episode up then downloaded the movie again.
-func episodesToConsider(anime anilist.MediaList, savedEpisodes []files.EpisodeStruct) []anilist.AiringNode {
-	if isAnimeMovie(anime) && anime.Media.Status != anilist.MediaStatusNotYetReleased && len(anilist.EpisodeList(anime, 1)) == 0 {
-		return []anilist.AiringNode{{Episode: 1, TimeUntilAiring: -1}}
-	}
-	return anilist.EpisodeList(anime, firstEpisodeToConsider(anime, savedEpisodes))
 }
 
 // firstEpisodeToConsider is where an anime's episode list starts.

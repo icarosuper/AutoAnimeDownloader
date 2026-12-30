@@ -94,6 +94,29 @@ func TestEpisodeList_ReleasingIgnoresPredictedTotal(t *testing.T) {
 	}
 }
 
+// A movie with nothing on AniList is episode 1, once it is out.
+func TestEpisodeList_MovieWithoutEpisodes(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		format MediaFormat
+		status MediaStatus
+		from   int
+		want   int
+	}{
+		{"released movie", MediaFormatMovie, MediaStatusFinished, 1, 1},
+		{"watched movie", MediaFormatMovie, MediaStatusFinished, 2, 0},
+		{"unreleased movie", MediaFormatMovie, MediaStatusNotYetReleased, 1, 0},
+		{"not a movie", "TV", MediaStatusFinished, 1, 0},
+	} {
+		ml := mediaList(tc.status, nil, nil)
+		ml.Media.Format = tc.format
+		got := EpisodeList(ml, tc.from)
+		if len(got) != tc.want || (tc.want == 1 && (got[0].Episode != 1 || got[0].TimeUntilAiring > 0)) {
+			t.Errorf("%s: got %+v, want %d aired episodes", tc.name, got, tc.want)
+		}
+	}
+}
+
 // NOT_YET_RELEASED has no episode on air: the list brings only what the schedule promises.
 func TestEpisodeList_NotYetReleased(t *testing.T) {
 	got := EpisodeList(mediaList(MediaStatusNotYetReleased, nil, nil,

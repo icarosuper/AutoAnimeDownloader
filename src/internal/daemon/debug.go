@@ -67,7 +67,7 @@ func RunAnimeDebug(animeId int, configs *files.Config, fileManager FileManagerIn
 	// "searched 1123..1147" when production searches from 1. savedEpisodes is nil on purpose: debug
 	// already states it treats every episode as not downloaded, and without it firstEpisodeToConsider
 	// resolves to Progress+1.
-	episodes := episodesToConsider(anime, nil)
+	episodes := anilist.EpisodeList(anime, firstEpisodeToConsider(anime, nil))
 
 	maxEpisodes := effectiveMax(configs, episodes)
 

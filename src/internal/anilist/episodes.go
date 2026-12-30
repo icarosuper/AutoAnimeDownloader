@@ -61,6 +61,13 @@ func EpisodeList(ml MediaList, fromEpisode int) []AiringNode {
 	return result
 }
 
+// isMovieWithoutEpisodes: AniList often gives a released movie no schedule and no count. It is
+// episode 1, for the pass and for the screens alike (decisions/052).
+func isMovieWithoutEpisodes(m Media) bool {
+	return m.Format == MediaFormatMovie && m.Status != MediaStatusNotYetReleased &&
+		len(m.AiringSchedule.Nodes) == 0 && m.NextAiringEpisode == nil
+}
+
 // lastAiredEpisode is the highest episode number that has already aired, combining the three
 // sources AniList offers — none of them reliable on its own: the schedule may be clipped or
 // empty, nextAiringEpisode is nil on a finished anime, and media.episodes only holds when the
@@ -86,6 +93,9 @@ func lastAiredEpisode(ml MediaList) int {
 	}
 	if ml.Media.Status == MediaStatusFinished && ml.Media.Episodes != nil && *ml.Media.Episodes > last {
 		last = *ml.Media.Episodes
+	}
+	if last == 0 && isMovieWithoutEpisodes(ml.Media) {
+		last = 1
 	}
 	return last
 }
