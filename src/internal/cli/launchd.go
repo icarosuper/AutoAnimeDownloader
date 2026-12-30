@@ -1,11 +1,12 @@
 package cli
 
 import (
+	"AutoAnimeDownloader/src/internal/autostart"
 	"AutoAnimeDownloader/src/internal/launchd"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -14,24 +15,12 @@ import (
 // launchd itself kills the daemon after the plist's ExitTimeOut (60s); this waits a little longer.
 const launchdStopTimeout = 65 * time.Second
 
-func launchdDomain() string {
-	return fmt.Sprintf("gui/%d", os.Getuid())
-}
-
-func launchdTarget() string {
-	return launchdDomain() + "/" + launchd.Label
-}
-
-func launchdPlistPath() string {
-	return filepath.Join(os.Getenv("HOME"), "Library", "LaunchAgents", launchd.Label+".plist")
-}
-
 // isLaunchdAvailable checks if the macOS user agent is installed
 func isLaunchdAvailable() bool {
 	if runtime.GOOS != "darwin" {
 		return false
 	}
-	_, err := os.Stat(launchdPlistPath())
+	_, err := os.Stat(launchd.PlistPath())
 	return err == nil
 }
 
@@ -41,7 +30,7 @@ func launchdState() (loaded, running bool) {
 	if runtime.GOOS != "darwin" {
 		return false, false
 	}
-	output, err := exec.Command("launchctl", "print", launchdTarget()).Output()
+	output, err := exec.Command("launchctl", "print", launchd.Target()).Output()
 	if err != nil {
 		return false, false
 	}
@@ -70,10 +59,19 @@ func isRunningWithLaunchd() bool {
 	return running
 }
 
-func startWithLaunchd() error {
-	args := []string{"bootstrap", launchdDomain(), launchdPlistPath()}
+func startWithLaunchd() (err error) {
+	// launchd refuses to load a disabled agent, which is how start at login is turned off
+	// (decisions/146): enable it only while it starts.
+	if on, stateErr := autostart.Enabled(); stateErr == nil && !on {
+		if err := autostart.SetEnabled(true); err != nil {
+			return err
+		}
+		defer func() { err = errors.Join(err, autostart.SetEnabled(false)) }()
+	}
+
+	args := []string{"bootstrap", launchd.Domain(), launchd.PlistPath()}
 	if loaded, _ := launchdState(); loaded {
-		args = []string{"kickstart", launchdTarget()}
+		args = []string{"kickstart", launchd.Target()}
 	}
 	if output, err := exec.Command("launchctl", args...).CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to start daemon with launchctl: %w: %s", err, strings.TrimSpace(string(output)))
@@ -87,10 +85,10 @@ func startWithLaunchd() error {
 	return nil
 }
 
-// stopWithLaunchd unloads the agent instead of killing the process, which launchd could restart. It
-// comes back at the next login, like an enabled systemd unit.
+// stopWithLaunchd unloads the agent instead of killing the process, which launchd could restart. With
+// start at login on, it comes back at the next login, like an enabled systemd unit.
 func stopWithLaunchd() error {
-	output, err := exec.Command("launchctl", "bootout", launchdTarget()).CombinedOutput()
+	output, err := exec.Command("launchctl", "bootout", launchd.Target()).CombinedOutput()
 
 	// bootout can return, even with an error, while the daemon is still shutting down.
 	for deadline := time.Now().Add(launchdStopTimeout); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {

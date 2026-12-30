@@ -11,9 +11,10 @@ marked by the browser. Run `xattr -dr com.apple.quarantine .` in this directory 
 This installs, for the current user:
 - `~/.local/bin/autoanimedownloader-daemon` (with the web UI embedded)
 - `~/.local/bin/autoanimedownloader` (CLI)
-- a launchd user agent, which starts the daemon now and at every login
+- a launchd user agent, which starts the daemon now and at every login. Uncheck "Start at login" in
+  the menu bar icon to keep it from starting by itself; updates respect that
 
 Open the web UI at http://localhost:8091 or from the icon in the menu bar. Quit in that menu stops
-the daemon until the next login or `autoanimedownloader start`.
+the daemon until `autoanimedownloader start` or, with "Start at login" on, the next login.
 
 To uninstall, run `make uninstall-user` in this directory.

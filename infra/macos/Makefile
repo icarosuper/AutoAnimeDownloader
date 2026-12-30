@@ -33,15 +33,22 @@ install-user: stop-agent
 	install -m 0755 $(CLI_BINARY) "$(INSTALL_DIR)/$(CLI_BINARY)"
 	@echo "Installing launchd user agent..."
 	@sed 's|@BIN_DIR@|$(INSTALL_DIR)|g' $(PLIST) > "$(AGENTS_DIR)/$(PLIST)"
-	@launchctl enable $(DOMAIN)/$(LABEL)
-	@launchctl bootstrap $(DOMAIN) "$(AGENTS_DIR)/$(PLIST)"
+	@# launchd refuses to load a disabled agent, so one the user turned off (menu bar icon) is enabled
+	@# only while it starts: an update keeps start at login off.
+	@OFF=$$(launchctl print-disabled $(DOMAIN) | grep -E '"$(LABEL)" => (disabled|true)' || true); \
+	launchctl enable $(DOMAIN)/$(LABEL); \
+	launchctl bootstrap $(DOMAIN) "$(AGENTS_DIR)/$(PLIST)"; STATUS=$$?; \
+	if [ -n "$$OFF" ]; then launchctl disable $(DOMAIN)/$(LABEL); fi; \
+	exit $$STATUS
 	@echo ""
 	@echo "Installation complete!"
 	@echo "Daemon installed in $(INSTALL_DIR)/$(DAEMON_BINARY)"
 	@echo "CLI installed in $(INSTALL_DIR)/$(CLI_BINARY)"
-	@echo "It is running, starts at login, and has an icon in the menu bar."
+	@echo "It is running and has an icon in the menu bar, where start at login can be turned on or off."
 
 uninstall-user: stop-agent
 	-rm -f "$(AGENTS_DIR)/$(PLIST)"
+	@# Forgets that start at login was turned off, so a later install starts from the default.
+	-@launchctl enable $(DOMAIN)/$(LABEL)
 	-rm -f "$(INSTALL_DIR)/$(DAEMON_BINARY)" "$(INSTALL_DIR)/$(CLI_BINARY)"
 	@echo "Uninstallation complete! Settings and state stay in ~/.autoAnimeDownloader."

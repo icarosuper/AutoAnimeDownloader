@@ -75,7 +75,7 @@ func (tm *TrayManager) onReady() {
 
 	systray.AddSeparator()
 
-	// A nil channel never fires, so the select below needs no branch for the unsupported case.
+	// A nil channel never fires, so the select below needs no branch when the option is hidden.
 	var mAutostart *systray.MenuItem
 	var autostartClicked chan struct{}
 	if autostart.Available() {
@@ -83,7 +83,7 @@ func (tm *TrayManager) onReady() {
 		if err != nil {
 			logger.Logger.Warn().Err(err).Msg("Failed to read start at login, showing it as off")
 		}
-		mAutostart = systray.AddMenuItemCheckbox("Start with Windows", "Starts the app when you log in", on)
+		mAutostart = systray.AddMenuItemCheckbox("Start at login", "Starts the app when you log in", on)
 		autostartClicked = mAutostart.ClickedCh
 		systray.AddSeparator()
 	}

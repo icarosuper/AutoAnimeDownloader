@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"AutoAnimeDownloader/src/internal/autostart"
 	"AutoAnimeDownloader/src/internal/datadir"
 	"fmt"
 	"os"
@@ -14,7 +15,7 @@ import (
 )
 
 const pidFileName = "daemon.pid"
-const systemdServiceName = "autoanimedownloader.service"
+const systemdServiceName = autostart.SystemdUnit
 
 func getPIDFilePath() (string, error) {
 	dir, err := datadir.Path()

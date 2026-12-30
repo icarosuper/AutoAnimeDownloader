@@ -29,7 +29,7 @@ AutoAnimeDownloader/
 │   │   ├── diagnostics/      # Bug-report bundle and crash files
 │   │   ├── datadir/          # Data-dir path (leaf package)
 │   │   ├── cli/              # Daemon process start/stop shared by the CLI
-│   │   ├── launchd/          # Label of the macOS user agent (leaf package)
+│   │   ├── launchd/          # Names and paths of the macOS user agent (leaf package)
 │   │   ├── updates/          # GitHub check for a newer release
 │   │   ├── version/          # Build-time version via ldflags
 │   │   ├── tray/             # System tray icon

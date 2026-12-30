@@ -1,8 +1,8 @@
 # 143. Windows start at login is off until the user turns it on, and the Run value is the only state
 
-**Location:** `internal/autostart/autostart.go` — `Available`, `Enabled`, `SetEnabled`, `Refresh`;
-`autostart_windows.go` reads and writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`;
-`main.go` calls `Refresh` at boot; the tray's "Start with Windows" checkbox calls `SetEnabled`.
+**Location:** `internal/autostart/runkey.go` — `runKey`; `autostart.go` — `Refresh`;
+`registry_windows.go` reads and writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`;
+`main.go` calls `Refresh` at boot; the tray's "Start at login" checkbox calls `SetEnabled`.
 Pinned by `TestRefreshNeverTurnsStartAtLoginOn`, `TestRefreshFollowsAnUpdateToItsNewFile`,
 `TestRefreshLeavesACurrentEntryAlone` and `TestRefreshRegistersNothingInADevBuild`.
 

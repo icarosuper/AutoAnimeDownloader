@@ -1,20 +1,29 @@
 package autostart
 
-import "testing"
+import (
+	"AutoAnimeDownloader/src/internal/launchd"
+	"errors"
+	"strings"
+	"testing"
+)
 
 // fakeRunKey stands in for the Run value: "" is no value. It also counts the writes.
 func fakeRunKey(t *testing.T, initial string) (value *string, writes *int) {
 	t.Helper()
 	value, writes = &initial, new(int)
-	origAvailable, origRegistered, origRegister, origUnregister := available, registered, register, unregister
-	available = true
-	registered = func() (string, error) { return *value, nil }
-	register = func(command string) error { *value = command; *writes++; return nil }
-	unregister = func() error { *value = ""; return nil }
-	t.Cleanup(func() {
-		available, registered, register, unregister = origAvailable, origRegistered, origRegister, origUnregister
+	useMechanism(t, runKey{
+		read:   func() (string, error) { return *value, nil },
+		write:  func(command string) error { *value = command; *writes++; return nil },
+		delete: func() error { *value = ""; return nil },
 	})
 	return value, writes
+}
+
+func useMechanism(t *testing.T, m mechanism) {
+	t.Helper()
+	origSystem, origBuild := system, isBuild
+	system, isBuild = m, true
+	t.Cleanup(func() { system, isBuild = origSystem, origBuild })
 }
 
 func isEnabled(t *testing.T) bool {
@@ -68,7 +77,7 @@ func TestRefreshLeavesACurrentEntryAlone(t *testing.T) {
 
 func TestRefreshRegistersNothingInADevBuild(t *testing.T) {
 	_, writes := fakeRunKey(t, `"C:\release.exe"`)
-	available = false
+	isBuild = false
 
 	if err := Refresh(); err != nil {
 		t.Fatal(err)
@@ -88,6 +97,71 @@ func TestSetEnabledTurnsItOnAndOff(t *testing.T) {
 		}
 		if isEnabled(t) != on {
 			t.Errorf("enabled=%v after SetEnabled(%v)", isEnabled(t), on)
+		}
+	}
+}
+
+// fakeSystemctl answers like systemctl, which exits with an error for a disabled or missing unit.
+func fakeSystemctl(state *string, stuck bool) runner {
+	return func(_ string, args ...string) (string, error) {
+		switch args[1] {
+		case "enable", "disable":
+			if !stuck {
+				*state = args[1] + "d"
+			}
+			return "", nil
+		default:
+			if *state == "enabled" {
+				return *state, nil
+			}
+			return *state, errors.New("exit status 1")
+		}
+	}
+}
+
+func TestSystemdUnitTurnsOnAndOff(t *testing.T) {
+	state := "enabled"
+	useMechanism(t, systemdUnit{run: fakeSystemctl(&state, false)})
+
+	for _, on := range []bool{false, true} {
+		if err := SetEnabled(on); err != nil {
+			t.Fatal(err)
+		}
+		if isEnabled(t) != on || !Available() {
+			t.Errorf("enabled=%v available=%v after SetEnabled(%v)", isEnabled(t), Available(), on)
+		}
+	}
+}
+
+func TestOptionIsHiddenWithoutAnInstalledUnit(t *testing.T) {
+	for _, state := range []string{"", "not-found", "masked", "static"} {
+		useMechanism(t, systemdUnit{run: fakeSystemctl(&state, false)})
+		if Available() {
+			t.Errorf("available with the unit in state %q", state)
+		}
+	}
+}
+
+func TestSetEnabledFailsWhenTheSystemKeepsTheOldState(t *testing.T) {
+	state := "enabled"
+	useMechanism(t, systemdUnit{run: fakeSystemctl(&state, true)})
+
+	if err := SetEnabled(false); err == nil {
+		t.Error("want an error: the unit is still enabled, for every user for example")
+	}
+}
+
+func TestLaunchdAgentStateComesFromTheDisabledList(t *testing.T) {
+	for want, lines := range map[bool][]string{
+		true:  {"", `"` + launchd.Label + `" => enabled`, `"` + launchd.Label + `" => false`, `"other.app" => disabled`},
+		false: {`"` + launchd.Label + `" => disabled`, `"` + launchd.Label + `" => true`},
+	} {
+		for _, line := range lines {
+			out := strings.Join([]string{"disabled services = {", "\t\t" + line, "\t}"}, "\n")
+			useMechanism(t, launchdAgent{run: func(string, ...string) (string, error) { return out, nil }})
+			if isEnabled(t) != want {
+				t.Errorf("enabled=%v for %q, want %v", !want, line, want)
+			}
 		}
 	}
 }

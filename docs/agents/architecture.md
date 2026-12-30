@@ -27,8 +27,8 @@ src/internal/
   datadir/           → The data dir path (~/.autoAnimeDownloader, %APPDATA%\.autoAnimeDownloader) — leaf package
   diagnostics/       → Bug report bundle (redacted environment, config, log) and the crash file lifecycle
   tray/              → System tray icon (fyne/systray); owns the main thread on macOS
-  autostart/         → Windows start at login (HKCU Run key); a no-op elsewhere
-  launchd/           → Label of the macOS user agent, shared by cli and diagnostics — leaf package
+  autostart/         → Start at login: Run key, systemd user unit or launchd agent
+  launchd/           → Label, target and plist path of the macOS user agent, shared by cli, autostart and diagnostics — leaf package
   version/           → Build-time version injection via ldflags
   updates/           → Asks GitHub for the latest release once a day (`check_for_updates`); Latest() feeds /status
 src/tests/
@@ -788,7 +788,7 @@ the file by hand ([decisions/102](decisions/102-the-bug-report-has-no-backend-co
 - **`cli/`** — daemon lifecycle control for the CLI binary (`cmd/cli` is the only importer). Three
   paths, in this order: a systemd **user** unit, a launchd user agent (macOS, `launchd.go`) and, if
   neither is installed, a PID file. Stopping the agent unloads it (`bootout`) and it returns at the
-  next login; Quit in the menu bar leaves it loaded, so start uses `kickstart` then. Stop also
+  next login if start at login is on; Quit in the menu bar leaves it loaded, so start uses `kickstart` then. Stop also
   unloads an agent with no process, which may be crash-looping, unless the PID file shows a daemon
   started by hand. **There is no
   Windows Service Manager integration** — it existed, calling `sc`/`net`, but nothing in the repo
@@ -802,10 +802,13 @@ the file by hand ([decisions/102](decisions/102-the-bug-report-has-no-backend-co
   ([decisions/142](decisions/142-on-macos-the-daemon-runs-in-a-goroutine-and-the.md)). "Report a problem" opens
   `#/report` in the browser. The icon is
   `icon.ico` on Windows and `icon.png` elsewhere: systray loads the bytes as an ICO on Windows and
-  decodes them as PNG on Linux, so neither file works on both. "Start with Windows" shows only on
-  Windows, and not in a `dev` build
-- **`autostart/`** — Windows start at login, through the `HKCU` Run key: off until the user turns it
-  on in the tray. An existing entry follows an update to its new file name at boot
+  decodes them as PNG on Linux, so neither file works on both. "Start at login" is hidden
+  in a `dev` build and when no systemd unit or launchd agent is installed
+- **`autostart/`** — whether the daemon starts at login, changed from the tray. On Linux and macOS it
+  enables or disables the installed systemd unit or launchd agent
+  ([decisions/146](decisions/146-the-tray-changes-start-at-login-through-the.md)).
+  On Windows it writes the `HKCU` Run key: off until the user turns it on, and an existing entry
+  follows an update to its new file name at boot
   ([decisions/143](decisions/143-windows-start-at-login-is-opt-out-only-off-is.md)). The Windows
   daemon is a GUI binary with no console, and opening it again while it runs only opens the web UI
   ([decisions/145](decisions/145-a-second-windows-daemon-on-the-same-data-dir-opens.md))

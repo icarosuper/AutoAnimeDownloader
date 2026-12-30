@@ -157,3 +157,4 @@ do not edit by hand.
 - [**#143** — Windows start at login is off until the user turns it on, and the Run value is the only state](143-windows-start-at-login-is-opt-out-only-off-is.md)
 - [**#144** — The Windows daemon is a GUI binary: the logger writes to every destination even when one fails, and it never spawns a console program](144-the-windows-daemon-is-a-gui-binary-the-log-file-is.md)
 - [**#145** — A second Windows daemon on the same data dir opens the web UI and exits, detected by a named mutex](145-a-second-windows-daemon-on-the-same-data-dir-opens.md)
+- [**#146** — The tray changes start at login through the installed service, and the system holds the only state](146-the-tray-changes-start-at-login-through-the.md)

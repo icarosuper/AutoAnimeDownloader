@@ -23,22 +23,29 @@ define do-install-binaries
 	@echo "Binaries installed successfully."
 endef
 
+# An update keeps start at login off when the user turned it off (tray icon or systemctl disable).
 define do-install-service
 	@echo "Installing systemd user service..."
 	@if [ "$$(id -u)" = "0" ] && [ -n "$$SUDO_USER" ]; then \
 		_UID=$$(id -u "$$SUDO_USER"); \
 		_HOME=$$(getent passwd "$$SUDO_USER" | cut -d: -f6); \
+		_AS_USER="sudo -u $$SUDO_USER env HOME=$$_HOME XDG_RUNTIME_DIR=/run/user/$$_UID DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$$_UID/bus"; \
+		_ENABLE="systemctl --user enable $(SERVICE_NAME)"; \
+		if [ -f "$$_HOME/.config/systemd/user/$(SERVICE_NAME)" ] && \
+			[ "$$($$_AS_USER systemctl --user is-enabled $(SERVICE_NAME) 2>/dev/null)" = "disabled" ]; then _ENABLE=true; fi; \
 		mkdir -p "$$_HOME/.config/systemd/user"; \
 		sed 's|%h/.local/bin|$(1)|g' $(SERVICE_NAME) | sudo -u "$$SUDO_USER" tee "$$_HOME/.config/systemd/user/$(SERVICE_NAME)" > /dev/null; \
-		sudo -u "$$SUDO_USER" env HOME="$$_HOME" XDG_RUNTIME_DIR=/run/user/$$_UID DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$$_UID/bus \
-			bash -c 'systemctl --user daemon-reload && systemctl --user stop $(SERVICE_NAME) 2>/dev/null; systemctl --user enable $(SERVICE_NAME) && systemctl --user start $(SERVICE_NAME)'; \
+		$$_AS_USER bash -c "systemctl --user daemon-reload && systemctl --user stop $(SERVICE_NAME) 2>/dev/null; $$_ENABLE && systemctl --user start $(SERVICE_NAME)"; \
 	else \
+		_ENABLE="systemctl --user enable $(SERVICE_NAME)"; \
+		if [ -f "$(SERVICE_DIR)/$(SERVICE_NAME)" ] && \
+			[ "$$(systemctl --user is-enabled $(SERVICE_NAME) 2>/dev/null)" = "disabled" ]; then _ENABLE=true; fi; \
 		mkdir -p "$(SERVICE_DIR)"; \
 		sed 's|%h/.local/bin|$(1)|g' $(SERVICE_NAME) > "$(SERVICE_DIR)/$(SERVICE_NAME)"; \
 		chmod 644 "$(SERVICE_DIR)/$(SERVICE_NAME)"; \
 		systemctl --user daemon-reload; \
 		systemctl --user stop $(SERVICE_NAME) 2>/dev/null || true; \
-		systemctl --user enable $(SERVICE_NAME); \
+		$$_ENABLE; \
 		systemctl --user start $(SERVICE_NAME); \
 	fi
 	@echo "Service installed and started."
@@ -111,7 +118,7 @@ install-user:
 	@echo "Installation complete!"
 	@echo "Daemon installed in $(USER_INSTALL_DIR)/$(DAEMON_BINARY)"
 	@echo "CLI installed in $(USER_INSTALL_DIR)/$(CLI_BINARY)"
-	@echo "Systemd service installed and enabled."
+	@echo "Systemd service installed."
 	@echo "Desktop entry installed."
 
 install-global:
@@ -123,7 +130,7 @@ install-global:
 	@echo "Installation complete!"
 	@echo "Daemon installed in $(GLOBAL_INSTALL_DIR)/$(DAEMON_BINARY)"
 	@echo "CLI installed in $(GLOBAL_INSTALL_DIR)/$(CLI_BINARY)"
-	@echo "Systemd service installed and enabled."
+	@echo "Systemd service installed."
 	@echo "Desktop entry installed."
 
 uninstall-user:

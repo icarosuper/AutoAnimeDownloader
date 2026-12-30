@@ -9,8 +9,6 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-const supported = true
-
 const (
 	runKeyPath = `Software\Microsoft\Windows\CurrentVersion\Run`
 	valueName  = "AutoAnimeDownloader"
