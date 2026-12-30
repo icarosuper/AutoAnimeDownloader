@@ -2,7 +2,7 @@
 
 **Location:** `daemon/debug.go` — `RunAnimeDebug`; mirrors `daemon/episodes.go` — `processAnimeEpisodes`.
 
-**What it looks like:** debug of an anime does not iterate `anime.Media.AiringSchedule.Nodes`; it builds the list with `anilist.EpisodeList(anime, firstEpisodeToConsider(anime, nil))`, runs the same per-anime search + `partitionSearchResults`/`pickBatches` to decide whether a pack covers the window (and, if so, re-runs `selectEpisodes` with the ceiling lifted), and falls into `searchSingleEpisode` when no pending episode received a pack/movie magnet — three duplicated stretches of the production loop. `willBatchAnime`/`resolveSearchStrategy` left: pack eligibility is the filtered search result, not AniList metadata ([#59](059-batch-eligibility-stopped-being-metadata-and.md)).
+**What it looks like:** debug of an anime does not iterate `anime.Media.AiringSchedule.Nodes`; it builds the list with `episodesToConsider(anime, nil)`, runs the same per-anime search + `partitionSearchResults`/`pickBatches` to decide whether a pack covers the window (and, if so, re-runs `selectEpisodes` with the ceiling lifted), and falls into `searchSingleEpisode` when no pending episode received a pack/movie magnet — three duplicated stretches of the production loop. `willBatchAnime`/`resolveSearchStrategy` left: pack eligibility is the filtered search result, not AniList metadata ([#59](059-batch-eligibility-stopped-being-metadata-and.md)).
 
 **Why it's right:**
 

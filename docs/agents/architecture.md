@@ -151,7 +151,7 @@ Defaults to `"dev"` if not injected.
 
 The same `RunAnimeDebug` is also reachable on a running daemon through `POST /api/v1/animes/{id}/debug` (CLI `animes debug <id>`). Two entry points, one pass: the flag writes `.debug_<id>_N/`, the endpoint logs into the daemon's log and answers the summary.
 
-`RunAnimeDebug` mirrors `processAnimeEpisodes`: episode selection (`anilist.EpisodeList(anime, firstEpisodeToConsider(anime, nil))`), the pack search/selection (`partitionSearchResults` + `pickBatches`) that lifts the per-anime limit when it resolves, and the per-episode `searchSingleEpisode` fallback when no batch/movie/single magnet was found — so the debug pass reports the pipeline the daemon actually runs (see [decisions/058](decisions/058-runanimedebug-mirrors-processanimeepisodes.md)). The one deliberate difference: it searches every uncovered episode, without the miss backoff of [decisions/100](decisions/100-an-empty-per-episode-search-waits-before-repeating.md).
+`RunAnimeDebug` mirrors `processAnimeEpisodes`: episode selection (`episodesToConsider(anime, nil)`), the pack search/selection (`partitionSearchResults` + `pickBatches`) that lifts the per-anime limit when it resolves, and the per-episode `searchSingleEpisode` fallback when no batch/movie/single magnet was found — so the debug pass reports the pipeline the daemon actually runs (see [decisions/058](decisions/058-runanimedebug-mirrors-processanimeepisodes.md)). The one deliberate difference: it searches every uncovered episode, without the miss backoff of [decisions/100](decisions/100-an-empty-per-episode-search-waits-before-repeating.md).
 
 `scripts/robustness-animes.txt` (curated media IDs, one per line) + `scripts/debug-batch.sh` (`make debug-batch`) run that pass over the whole list and write a triaged `.debug_batch/report.md`.
 
@@ -438,7 +438,8 @@ is what separates the two.
 ### `src/internal/anilist/`
 
 **`EpisodeList` is the only source of "which episodes exist".** It synthesizes the list, using the
-real `airingSchedule` node when one exists, because AniList only keeps a window of the schedule.
+real `airingSchedule` node when one exists, because AniList only keeps a window of the schedule. One
+exception: the pass gives episode 1 to a movie with none (`daemon.episodesToConsider`, decisions/052).
 `AiringNode.ID` is the schedule-node id and **does not identify** an episode.
 
 **Identity: `Media.Id`, never `MediaList.Id`.** The same anime on several accounts appears once per

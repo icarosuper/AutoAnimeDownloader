@@ -129,7 +129,7 @@ func processAnimeEpisodes(
 	savedEpisodesMap := buildSavedEpisodesMap(savedEpisodes)
 	savedEpisodesFullMap := buildSavedEpisodesFullMap(savedEpisodes)
 
-	episodes := anilist.EpisodeList(anime, firstEpisodeToConsider(anime, savedEpisodes))
+	episodes := episodesToConsider(anime, savedEpisodes)
 	keepSet := buildWatchedKeepSet(configs.WatchedEpisodesToKeep, anime.Media.Id, episodes, savedEpisodesFullMap, anime.Progress)
 
 	totalEpisodes := mediaTotalEpisodes(anime)
@@ -156,8 +156,8 @@ func processAnimeEpisodes(
 	batchSkipped := ""
 	finished := anime.Media.Status == anilist.MediaStatusFinished
 
-	if isAnimeMovie(anime) {
-		sel.toDownload, magnetsForEpisodes = resolveMovie(configs, anime, animeTitle, sel.toDownload, searcher)
+	if isAnimeMovie(anime) && len(sel.toDownload) > 0 {
+		magnetsForEpisodes = resolveMovie(configs, anime, animeTitle, sel.toDownload, searcher)
 	}
 
 	if magnetsForEpisodes == nil && len(sel.toDownload) > 0 {
@@ -395,24 +395,17 @@ type resolvedMagnets struct {
 	batchEnd   int
 }
 
-// resolveMovie is the movie path, unchanged: when the movie is found, every pending episode (or a
-// synthetic one, if there was none) gets its magnet. It returns (episodes, nil) when there's no
-// movie, and the flow falls into the anime search — the fallback that always existed.
-func resolveMovie(configs *files.Config, anime anilist.MediaList, animeTitle string, episodes []anilist.AiringNode, searcher nyaaSearcher) ([]anilist.AiringNode, map[int]resolvedMagnets) {
+// resolveMovie is the movie path: when the movie is found, every pending episode gets its magnet. It
+// returns nil when there's no movie, and the flow falls into the anime search — the fallback that
+// always existed.
+func resolveMovie(configs *files.Config, anime anilist.MediaList, animeTitle string, episodes []anilist.AiringNode, searcher nyaaSearcher) map[int]resolvedMagnets {
 	logger.Logger.Info().
 		Str("anime", animeTitle).
 		Msg("Detected movie - searching for movie torrent")
 
 	movieResult, _ := filterSearchResults(searcher.searchMovie(anime.Media.Title, true), configs.MaxEpisodeTorrentSizeGB, configs.MinSeeders)
 	if len(movieResult) == 0 {
-		return episodes, nil
-	}
-
-	if len(episodes) == 0 {
-		episodes = append(episodes, anilist.AiringNode{Episode: 1})
-		logger.Logger.Info().
-			Str("anime", animeTitle).
-			Msg("Created fake episode for movie download")
+		return nil
 	}
 
 	result := make(map[int]resolvedMagnets, len(episodes))
@@ -427,7 +420,7 @@ func resolveMovie(configs *files.Config, anime anilist.MediaList, animeTitle str
 		Str("anime", animeTitle).
 		Str("torrent", movieResult[0].Name).
 		Msg("Using movie torrent")
-	return episodes, result
+	return result
 }
 
 // mediaTotalEpisodes is the count AniList declares, 0 when it doesn't exist (an airing series with
@@ -914,6 +907,16 @@ func buildWatchedKeepSet(n int, animeID int, episodes []anilist.AiringNode, save
 		keepSet[key] = true
 	}
 	return keepSet
+}
+
+// episodesToConsider is the anime's episode list for this pass. A movie AniList gives no episode at
+// all gets episode 1, here and not after the selection: an empty selection also means downloaded,
+// watched, blocked or not aired, and making the episode up then downloaded the movie again.
+func episodesToConsider(anime anilist.MediaList, savedEpisodes []files.EpisodeStruct) []anilist.AiringNode {
+	if isAnimeMovie(anime) && anime.Media.Status != anilist.MediaStatusNotYetReleased && len(anilist.EpisodeList(anime, 1)) == 0 {
+		return []anilist.AiringNode{{Episode: 1, TimeUntilAiring: -1}}
+	}
+	return anilist.EpisodeList(anime, firstEpisodeToConsider(anime, savedEpisodes))
 }
 
 // firstEpisodeToConsider is where an anime's episode list starts.

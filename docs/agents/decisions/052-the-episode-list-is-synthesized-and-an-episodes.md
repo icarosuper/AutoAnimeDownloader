@@ -1,6 +1,6 @@
 # 52. The episode list is synthesized, and an episode's key is (anime, number)
 
-**Location:** `anilist/episodes.go` — `EpisodeList`, `lastAiredEpisode`; `anilist/anilist.go` — `Media.NextAiringEpisode`; `files/filemanager.go` — `EpisodeKey`, `EpisodeStruct.Key()`, `loadBlockedEpisodesLocked`; `daemon/episodes.go` — `firstEpisodeToConsider`; `api/endpoint_episode_actions.go` and the `/animes/{id}/episodes/{episodeNumber}/*` routes.
+**Location:** `anilist/episodes.go` — `EpisodeList`, `lastAiredEpisode`; `anilist/anilist.go` — `Media.NextAiringEpisode`; `files/filemanager.go` — `EpisodeKey`, `EpisodeStruct.Key()`, `loadBlockedEpisodesLocked`; `daemon/episodes.go` — `episodesToConsider`, `firstEpisodeToConsider`; `api/endpoint_episode_actions.go` and the `/animes/{id}/episodes/{episodeNumber}/*` routes.
 
 **What it looks like:** **fabricated** `AiringNode`s (id zero) for episodes AniList does not return; `EpisodeStruct` without `EpisodeID`; `blocked_episodes` storing objects; and the routes' `{episodeId}` becoming `{episodeNumber}`.
 
@@ -18,7 +18,10 @@
 
 **(f) `{episodeId}` became `{episodeNumber}` on the routes, and `episode_id` left the JSON.** The routes already had the right shape; keeping the old name with new semantics would be the worst possible combination. `AnimeInfo.latest_episode_id` became `latest_episode_number` for the same reason.
 
+**(g) A movie with no episode at all gets episode 1 in `episodesToConsider`, before the selection.** AniList often gives a movie no schedule and no count, and it still has to be downloaded. The episode goes through `selectEpisodes` like any other, so downloaded, watched, blocked and excluded apply to it. Until 2026-12-29 it was made up after the selection, whenever nothing was pending, which downloaded again (from another torrent) every movie whose episode had been skipped. Not for `NOT_YET_RELEASED`: there is nothing to find. Pinned by `TestMovieIsOnlyDownloadedWhenItsEpisodeIsPending`.
+
 **Don't "fix" by:**
+- Making up a movie's episode when the selection is empty (see (g)): empty also means "already handled".
 - Paginating `airingSchedule` "to get the missing episodes": later pages only have newer episodes (see (a)).
 - Using `media.episodes` as last aired on a `RELEASING` anime (see (b)).
 - Reintroducing a synthetic `EpisodeID` "to not touch on-disk state" (see (c)).

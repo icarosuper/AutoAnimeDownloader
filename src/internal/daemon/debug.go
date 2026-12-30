@@ -67,7 +67,7 @@ func RunAnimeDebug(animeId int, configs *files.Config, fileManager FileManagerIn
 	// "searched 1123..1147" when production searches from 1. savedEpisodes is nil on purpose: debug
 	// already states it treats every episode as not downloaded, and without it firstEpisodeToConsider
 	// resolves to Progress+1.
-	episodes := anilist.EpisodeList(anime, firstEpisodeToConsider(anime, nil))
+	episodes := episodesToConsider(anime, nil)
 
 	maxEpisodes := effectiveMax(configs, episodes)
 
@@ -108,7 +108,7 @@ func RunAnimeDebug(animeId int, configs *files.Config, fileManager FileManagerIn
 	// (it already states it treats every episode as not downloaded).
 	var magnetsForEpisodes map[int]resolvedMagnets
 	if isAnimeMovie(anime) {
-		episodesToDownload, magnetsForEpisodes = resolveMovie(configs, anime, animeTitle, episodesToDownload, searcher)
+		magnetsForEpisodes = resolveMovie(configs, anime, animeTitle, episodesToDownload, searcher)
 	}
 	if magnetsForEpisodes == nil {
 		packs, singles, _ := partitionSearchResults(configs, anime, season, rankSeriesResults(searcher.searchAnime(anime.Media.Title, synonyms, episodeNumbers(episodesToDownload)), details.isFinished))
