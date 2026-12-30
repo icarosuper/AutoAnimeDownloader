@@ -28,35 +28,26 @@ endef
 # user's choice.
 define do-install-service
 	@echo "Installing systemd user service..."
-	@if [ "$$(id -u)" = "0" ] && [ -n "$$SUDO_USER" ]; then \
+	@_AS_USER=; _DIR="$(SERVICE_DIR)"; \
+	if [ "$$(id -u)" = "0" ] && [ -n "$$SUDO_USER" ]; then \
 		_UID=$$(id -u "$$SUDO_USER"); \
 		_HOME=$$(getent passwd "$$SUDO_USER" | cut -d: -f6); \
 		_AS_USER="sudo -u $$SUDO_USER env HOME=$$_HOME XDG_RUNTIME_DIR=/run/user/$$_UID DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$$_UID/bus"; \
-		_ENABLE="systemctl --user enable $(SERVICE_NAME)"; \
-		_UNIT="$$_HOME/.config/systemd/user/$(SERVICE_NAME)"; _FRESH=; [ -f "$$_UNIT" ] || _FRESH=1; \
-		if [ -z "$$_FRESH" ] && \
-			[ "$$($$_AS_USER systemctl --user is-enabled $(SERVICE_NAME) 2>/dev/null)" = "disabled" ]; then _ENABLE=true; fi; \
-		mkdir -p "$$_HOME/.config/systemd/user"; \
-		sed 's|%h/.local/bin|$(1)|g' $(SERVICE_NAME) | sudo -u "$$SUDO_USER" tee "$$_HOME/.config/systemd/user/$(SERVICE_NAME)" > /dev/null; \
-		$$_AS_USER bash -c "systemctl --user daemon-reload && systemctl --user stop $(SERVICE_NAME) 2>/dev/null; $$_ENABLE" || { \
-			[ -z "$$_FRESH" ] || rm -f "$$_UNIT"; \
-			echo "Error: could not enable the service. Run this again from a normal login session." >&2; exit 1; }; \
-		$$_AS_USER systemctl --user start $(SERVICE_NAME); \
-	else \
-		_ENABLE="systemctl --user enable $(SERVICE_NAME)"; \
-		_UNIT="$(SERVICE_DIR)/$(SERVICE_NAME)"; _FRESH=; [ -f "$$_UNIT" ] || _FRESH=1; \
-		if [ -z "$$_FRESH" ] && \
-			[ "$$(systemctl --user is-enabled $(SERVICE_NAME) 2>/dev/null)" = "disabled" ]; then _ENABLE=true; fi; \
-		mkdir -p "$(SERVICE_DIR)"; \
-		sed 's|%h/.local/bin|$(1)|g' $(SERVICE_NAME) > "$(SERVICE_DIR)/$(SERVICE_NAME)"; \
-		chmod 644 "$(SERVICE_DIR)/$(SERVICE_NAME)"; \
-		systemctl --user daemon-reload; \
-		systemctl --user stop $(SERVICE_NAME) 2>/dev/null || true; \
-		$$_ENABLE || { \
-			[ -z "$$_FRESH" ] || rm -f "$$_UNIT"; \
-			echo "Error: could not enable the service. Run this again from a normal login session." >&2; exit 1; }; \
-		systemctl --user start $(SERVICE_NAME); \
-	fi
+		_DIR="$$_HOME/.config/systemd/user"; \
+	fi; \
+	_UNIT="$$_DIR/$(SERVICE_NAME)"; _FRESH=; [ -f "$$_UNIT" ] || _FRESH=1; \
+	_ENABLE="systemctl --user enable $(SERVICE_NAME)"; \
+	if [ -z "$$_FRESH" ] && \
+		[ "$$($$_AS_USER systemctl --user is-enabled $(SERVICE_NAME) 2>/dev/null)" = "disabled" ]; then _ENABLE=true; fi; \
+	$$_AS_USER mkdir -p "$$_DIR"; \
+	sed 's|%h/.local/bin|$(1)|g' $(SERVICE_NAME) | $$_AS_USER tee "$$_UNIT" > /dev/null; \
+	$$_AS_USER chmod 644 "$$_UNIT"; \
+	$$_AS_USER systemctl --user daemon-reload; \
+	$$_AS_USER systemctl --user stop $(SERVICE_NAME) 2>/dev/null || true; \
+	$$_AS_USER $$_ENABLE || { \
+		[ -z "$$_FRESH" ] || rm -f "$$_UNIT"; \
+		echo "Error: could not enable the service. Run this again from a normal login session." >&2; exit 1; }; \
+	$$_AS_USER systemctl --user start $(SERVICE_NAME)
 	@echo "Service installed and started."
 endef
 
