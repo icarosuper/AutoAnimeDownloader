@@ -36,15 +36,13 @@ import (
 type TrayManager struct {
 	shutdownChan chan struct{}
 	apiPort      string
-	dataDir      string
 }
 
 // NewTrayManager creates a new TrayManager instance
-func NewTrayManager(apiPort, dataDir string) *TrayManager {
+func NewTrayManager(apiPort string) *TrayManager {
 	return &TrayManager{
 		shutdownChan: make(chan struct{}),
 		apiPort:      apiPort,
-		dataDir:      dataDir,
 	}
 }
 
@@ -83,7 +81,11 @@ func (tm *TrayManager) onReady() {
 	var mAutostart *systray.MenuItem
 	var autostartClicked chan struct{}
 	if autostart.Available() {
-		mAutostart = systray.AddMenuItemCheckbox("Start with Windows", "Starts the app when you log in", autostart.Enabled(tm.dataDir))
+		on, err := autostart.Enabled()
+		if err != nil {
+			logger.Logger.Warn().Err(err).Msg("Failed to read start at login, showing it as off")
+		}
+		mAutostart = systray.AddMenuItemCheckbox("Start with Windows", "Starts the app when you log in", on)
 		autostartClicked = mAutostart.ClickedCh
 		systray.AddSeparator()
 	}
@@ -117,7 +119,7 @@ func (tm *TrayManager) onExit() {
 
 func (tm *TrayManager) toggleAutostart(item *systray.MenuItem) {
 	on := !item.Checked()
-	if err := autostart.SetEnabled(tm.dataDir, on); err != nil {
+	if err := autostart.SetEnabled(on); err != nil {
 		logger.Logger.Error().Err(err).Bool("start_at_login", on).Msg("Failed to change start at login")
 		return
 	}

@@ -7,8 +7,8 @@ right after the flags. `instance_other.go` always answers false.
 already exists; "access denied" read as "running"; a guard on Windows only, that `--debug-anime`
 skips.
 
-**Why it's right:** the daemon starts at login with no window, so a user who doesn't notice the tray
-icon opens the `.exe` again. The second process used to overwrite the PID file, rewrite the Run value
+**Why it's right:** the daemon runs with no window, so a user who doesn't notice the tray
+icon opens the `.exe` again. The second process used to overwrite the PID file, take over the Run value
 and then die on the port, with the error only in `daemon.log`. Now it does what the user wanted.
 
 - Windows drops the mutex when the process ends, however it ends. A crash leaves the PID file behind,

@@ -63,7 +63,6 @@ The daemon ships as a single self-contained binary — the BitTorrent client is 
 | `anime_ids_are_media_ids` | `~/.autoAnimeDownloader/` | Marker: the `anime_id`s here are already AniList media ids. The other half of `config.json`'s `anime_ids_are_media_ids`, kept with the data so a data dir that gets an older `config.json` doesn't rerun the id migration ([decisions/043](decisions/043-an-animes-identity-is-mediaid-status-is-a-per.md)). Never delete it by hand next to old-format data |
 | `anilist_cache` | `~/.autoAnimeDownloader/` | Snapshot of the `anilist` caches (MAL lists and the MAL→AniList id mapping included), so the app survives AniList being down (JSON, no extension). **Opaque** bytes to `files` on purpose: the schema belongs to `anilist` (`persist.go`), and that's what keeps `files` from importing `anilist` just to persist its cache. Disposable — deleting it only costs an outage with no safety net until the next fetch |
 | `daemon.log` | `~/.autoAnimeDownloader/` | Rotating log file |
-| `autostart_disabled` | `%APPDATA%\.autoAnimeDownloader\` | Windows only. Marker: the user turned "Start with Windows" off in the tray. Its absence means on, so installs that predate the feature get it too ([decisions/143](decisions/143-windows-start-at-login-is-opt-out-only-off-is.md)) |
 | `pending_jobs.json` | `~/.autoAnimeDownloader/` | Persisted job queue (`organize` jobs) |
 | `session.db` | `~/.autoAnimeDownloader/` | rain resume database (bbolt) — piece bitfields, kept **outside** the download path so it survives a library path change |
 | `queue.json` | `~/.autoAnimeDownloader/` | Download queue state: `{"order": [...], "paused": [...]}`. Lives next to the resume database because it is torrent-client state, not user config. Missing/corrupted = rebuilt from `AddedAt`, never fatal — see decisions/041 |
@@ -797,8 +796,8 @@ the file by hand ([decisions/102](decisions/102-the-bug-report-has-no-backend-co
   `icon.ico` on Windows and `icon.png` elsewhere: systray loads the bytes as an ICO on Windows and
   decodes them as PNG on Linux, so neither file works on both. "Start with Windows" shows only on
   Windows, and not in a `dev` build
-- **`autostart/`** — Windows start at login, through the `HKCU` Run key: on unless the user turned
-  it off, and rewritten at every boot so an update under a new file name keeps working
+- **`autostart/`** — Windows start at login, through the `HKCU` Run key: off until the user turns it
+  on in the tray. An existing entry follows an update to its new file name at boot
   ([decisions/143](decisions/143-windows-start-at-login-is-opt-out-only-off-is.md)). The Windows
   daemon is a GUI binary with no console, and opening it again while it runs only opens the web UI
   ([decisions/145](decisions/145-a-second-windows-daemon-on-the-same-data-dir-opens.md))

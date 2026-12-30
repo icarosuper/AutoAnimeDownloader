@@ -144,9 +144,8 @@ Download `AutoAnimeDownloader_Windows_v*.exe` from the [latest release](https://
 
 Access the web UI at **http://localhost:8091**. The app runs in the background, with no window:
 its icon in the system tray opens the web UI and quits the app, and opening the `.exe` again also
-opens the web UI. It starts with Windows by itself; uncheck "Start with Windows" in the tray menu to
-turn that off. Keep the `.exe` in a folder where it can stay. To update, quit the old version from the
-tray before opening the new one. Logs are in `%APPDATA%\.autoAnimeDownloader\daemon.log`.
+opens the web UI. To start it when you log in, check "Start with Windows" in the tray menu. Keep the
+`.exe` in a folder where it can stay. To update, quit the old version from the tray before opening the new one. Logs are in `%APPDATA%\.autoAnimeDownloader\daemon.log`.
 
 See [all releases](https://github.com/icarosuper/AutoAnimeDownloader/releases) for older versions.
 

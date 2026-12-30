@@ -27,4 +27,4 @@ The CLI stays a console program: its output is the point.
   does everywhere when the file can't be written.
 - `cmd /c start` in `OpenBrowser`: it flashes a console.
 - Hiding the console from code (`FreeConsole`, `ShowWindow`) instead of the flag: the window still
-  flashes at every login, and the console host still exists to be closed.
+  flashes at every start, and the console host still exists to be closed.

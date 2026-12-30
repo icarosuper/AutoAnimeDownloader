@@ -12,7 +12,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// alreadyRunning reports whether another daemon uses this data dir. The app starts at login with no
+// alreadyRunning reports whether another daemon uses this data dir. The app runs with no
 // window, so opening the .exe while it runs is the normal way to get here. A named mutex, not the
 // PID file: Windows drops the mutex with the process, while a crash leaves the file behind
 // (decisions/145).

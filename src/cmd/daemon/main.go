@@ -273,8 +273,8 @@ func main() {
 	if err != nil {
 		logger.Logger.Fatal().Err(err).Msg("Failed to determine the data directory")
 	}
-	if err := autostart.Refresh(dataDir); err != nil {
-		logger.Logger.Warn().Err(err).Msg("Failed to register start at login")
+	if err := autostart.Refresh(); err != nil {
+		logger.Logger.Warn().Err(err).Msg("Failed to update the start at login entry")
 	}
 	// What the alert notifications already said, so a restart neither repeats them nor forgets a
 	// recovery. Before anything that can fire one.
@@ -400,7 +400,7 @@ func main() {
 	// Initialize tray icon if in graphical environment
 	var trayManager *tray.TrayManager
 	if shouldShowTray() {
-		trayManager = tray.NewTrayManager(apiPort, dataDir)
+		trayManager = tray.NewTrayManager(apiPort)
 		trayManager.Start()
 		logger.Logger.Info().Msg("System tray icon started")
 	}

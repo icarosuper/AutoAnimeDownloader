@@ -10,7 +10,7 @@ How the app is installed today and what is worth adding. Ordered by return on ef
   this bump, are in the [release skill](../.claude/skills/release/SKILL.md)
 - **GitHub Releases zip** + `make install-user` / `sudo make install-global` (`infra/linux/Makefile`),
   or `install.sh` (curl | bash) wrapping the same `install-user` — see section 2
-- **Windows** — a standalone exe, runs in the foreground, no service and no installer
+- **Windows** — a standalone exe, runs in the tray with no window, no service and no installer
 
 None of these gives **automatic updates**. That's the main gap, not the lack of a one-liner.
 
@@ -72,7 +72,7 @@ replaces the binaries and starts it).
   committing `dist/`, which isn't worth it.
 - **Homebrew** — there's no macOS build. Nothing to gain today.
 - **Scoop / Winget** — Scoop is a JSON file in a bucket, cheap. Windows today is a single exe that
-  runs in the tray and starts itself at login, with no installer; wait for the "proper Windows
+  runs in the tray and can start at login (off by default), with no installer; wait for the "proper Windows
   release" section in the TODO before picking a package manager.
 - **.deb / .rpm (nfpm)** — covers Debian/Ubuntu/Fedora with `apt install ./x.deb`, but without a
   hosted repo there are no automatic updates either. Docker covers that audience with less work.
