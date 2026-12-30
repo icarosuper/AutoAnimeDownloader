@@ -1,9 +1,9 @@
 # 146. The tray changes start at login through the installed service, and the system holds the only state
 
 **Location:** `internal/autostart/` — `systemd.go`, `launchd.go`; `internal/cli/launchd.go` —
-`withAgentEnabled`; the install targets in `infra/linux/Makefile` and `infra/macos/Makefile`. Windows
-is in decisions/143. Pinned by the `TestSystemdUnit*`, `TestLaunchdAgent*`, `TestOptionIsHidden*` and
-`TestSetEnabledFails*` tests.
+`withAgentEnabled`; `internal/tray/tray.go` — `onReady`; the install targets in `infra/linux/Makefile` and `infra/macos/Makefile`. Windows
+is in decisions/143. Pinned by the `TestSystemdUnit*`, `TestLaunchdAgent*`, `TestOptionIsHidden*` `TestSetEnabledFails*` and
+`TestWithAgentEnabled*` tests.
 
 **What it looks like:** the checkbox runs `systemctl` and `launchctl` and saves nothing in
 `config.json`; the option disappears without an installed service; `start` on macOS enables an agent
