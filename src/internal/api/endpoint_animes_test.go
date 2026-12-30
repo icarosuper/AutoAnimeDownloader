@@ -830,6 +830,45 @@ func TestCountPendingEpisodes(t *testing.T) {
 	}
 }
 
+// TestEpisodesReleased: the list counts released episodes the way the episode list does (decisions/052).
+func TestEpisodesReleased(t *testing.T) {
+	title := "Anime"
+	twelve := 12
+	tests := []struct {
+		name  string
+		media anilist.Media
+		want  int
+	}{
+		{"finished movie with no episode", anilist.Media{Format: anilist.MediaFormatMovie, Status: anilist.MediaStatusFinished}, 1},
+		{"unreleased movie", anilist.Media{Format: anilist.MediaFormatMovie, Status: anilist.MediaStatusNotYetReleased}, 0},
+		{"finished series with no schedule", anilist.Media{Status: anilist.MediaStatusFinished, Episodes: &twelve}, 12},
+		{"airing series does not count the expected total", anilist.Media{Status: anilist.MediaStatusReleasing, Episodes: &twelve,
+			AiringSchedule: anilist.AiringSchedule{Nodes: []anilist.AiringNode{{Episode: 3, TimeUntilAiring: -1}, {Episode: 4, TimeUntilAiring: 60}}}}, 3},
+		{"clipped schedule falls back to the next episode", anilist.Media{Status: anilist.MediaStatusReleasing,
+			AiringSchedule:    anilist.AiringSchedule{Nodes: []anilist.AiringNode{{Episode: 1147, TimeUntilAiring: -1}}},
+			NextAiringEpisode: &anilist.AiringNode{Episode: 1174, TimeUntilAiring: 60}}, 1173},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.media.Id = 1
+			tt.media.Title = anilist.Title{English: &title}
+			list := []anilist.MediaList{{Media: tt.media}}
+
+			fresh := map[string]*AnimeInfo{}
+			mergeAniListAnimes(fresh, list, nil)
+			if got := fresh[title].EpisodesReleased; got != tt.want {
+				t.Errorf("new entry: episodes_released = %d, want %d", got, tt.want)
+			}
+
+			existing := &AnimeInfo{AnimeID: 1, Name: title}
+			mergeAniListAnimes(map[string]*AnimeInfo{title: existing}, list, nil)
+			if existing.EpisodesReleased != tt.want {
+				t.Errorf("existing entry: episodes_released = %d, want %d", existing.EpisodesReleased, tt.want)
+			}
+		})
+	}
+}
+
 // TestNextAiringAt covers the field that feeds the "Next episode in X" card: it comes from
 // AniList's nextAiringEpisode, which is NIL on a finished anime and in gaps between seasons.
 // Both merge paths (new entry and an entry that already had a downloaded episode) need to

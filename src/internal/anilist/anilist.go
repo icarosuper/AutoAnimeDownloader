@@ -766,6 +766,7 @@ func GetFrontendAnimeList(userName string, statuses []string) (*AniListResponse,
 							native
 						}
 						synonyms
+						format
 						episodes
 						status
 						coverImage {

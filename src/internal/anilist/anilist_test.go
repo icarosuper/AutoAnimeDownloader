@@ -43,11 +43,37 @@ func TestGetFrontendAnimeList_CachesWithinTTL(t *testing.T) {
 	}
 
 	// Another account and another status combination are different keys: they must fetch.
-	if _, err := GetFrontendAnimeList("outra", statuses); err != nil {
+	if _, err := GetFrontendAnimeList("other", statuses); err != nil {
 		t.Fatalf("fetch of another account failed: %v", err)
 	}
 	if calls != 2 {
 		t.Fatalf("want 2 requests after switching account, got %d", calls)
+	}
+}
+
+// TestGetFrontendAnimeList_AsksForFormat: without it a movie AniList gives no episode shows 0
+// released in the list, while its page shows episode 1 (decisions/052).
+func TestGetFrontendAnimeList_AsksForFormat(t *testing.T) {
+	var query string
+	defer MockAniListDo(func(req *http.Request) (*http.Response, error) {
+		var body GraphQLRequest
+		if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+			t.Errorf("bad request body: %v", err)
+		}
+		query = body.Query
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(
+			`{"data":{"Page":{"mediaList":[{"id":1,"media":{"id":10,"format":"MOVIE","status":"FINISHED"}}]}}}`))}, nil
+	})()
+
+	resp, err := GetFrontendAnimeList("user", []string{"CURRENT"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(query, "\tformat\n") {
+		t.Error("the query doesn't ask for format")
+	}
+	if got := LastAiredEpisode(resp.Data.Page.MediaList[0]); got != 1 {
+		t.Errorf("last aired = %d, want 1", got)
 	}
 }
 

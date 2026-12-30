@@ -323,7 +323,7 @@ func countPendingEpisodes(watched, released int, downloaded map[int]bool) int {
 }
 
 // refreshOrphanAnimes re-fetches AniList-derived fields for already-downloaded animes whose AnimeID
-// wasn't covered by the filtered mergeCurrentAniListAnimes fetch (current list/media status fell
+// wasn't covered by the filtered mergeAniListAnimes fetch (current list/media status fell
 // outside the configured allowed sets). These animes stay visible regardless — this only tries to
 // keep their cover/progress/blacklist fields fresh instead of stale/blank. A failed refresh is
 // logged and left as-is; it never fails the overall request.
@@ -404,9 +404,7 @@ func inStatuses(accounts []anilist.AccountEntry, statuses []string) []anilist.Ac
 // brand-new entry constructs the struct itself; this is the shared body of the existing-entry merge
 // and of the orphan refresh.
 func applyFetchedMedia(info *AnimeInfo, ml *anilist.MediaList, excludedLists []string) {
-	name, totalEpisodes, episodesReleased, coverImage, isBlacklisted := computeAnimeFields(
-		ml.Media.Title, ml.Media.Status, ml.Media.Episodes, ml.Media.CoverImage, ml.Media.AiringSchedule, ml.CustomLists, excludedLists,
-	)
+	name, totalEpisodes, episodesReleased, coverImage, isBlacklisted := computeAnimeFields(ml, excludedLists)
 
 	if name != "" {
 		info.Name = name
@@ -455,16 +453,17 @@ func refreshStandaloneOrphans(fm FileManagerInterface, medias map[int]*anilist.M
 }
 
 // computeAnimeFields derives the AniList-sourced display fields shared by the batch merge loop
-// (mergeCurrentAniListAnimes) and the single-anime orphan refresh (refreshOrphanAnimes).
-func computeAnimeFields(title anilist.Title, status anilist.MediaStatus, episodes *int, cover anilist.CoverImage, schedule anilist.AiringSchedule, customLists anilist.CustomLists, excludedLists []string) (name string, totalEpisodes, episodesReleased int, coverImage string, isBlacklisted bool) {
-	if title.English != nil && *title.English != "" {
+// (mergeAniListAnimes) and the single-anime orphan refresh (refreshOrphanAnimes). The released count
+// is the one the episode list ends at, so the list and the anime page never disagree (decisions/052).
+func computeAnimeFields(ml *anilist.MediaList, excludedLists []string) (name string, totalEpisodes, episodesReleased int, coverImage string, isBlacklisted bool) {
+	if title := ml.Media.Title; title.English != nil && *title.English != "" {
 		name = *title.English
 	} else if title.Romaji != nil {
 		name = *title.Romaji
 	}
 
-	if episodes != nil {
-		totalEpisodes = *episodes
+	if ml.Media.Episodes != nil {
+		totalEpisodes = *ml.Media.Episodes
 	}
 
 	if len(excludedLists) > 0 {
@@ -472,24 +471,15 @@ func computeAnimeFields(title anilist.Title, status anilist.MediaStatus, episode
 		for _, n := range excludedLists {
 			excludedSet[n] = true
 		}
-		isBlacklisted = isInExcludedList(customLists, excludedSet)
+		isBlacklisted = isInExcludedList(ml.CustomLists, excludedSet)
 	}
 
-	coverImage = cover.Large
+	coverImage = ml.Media.CoverImage.Large
 	if coverImage == "" {
-		coverImage = cover.Medium
+		coverImage = ml.Media.CoverImage.Medium
 	}
 
-	for _, node := range schedule.Nodes {
-		if node.TimeUntilAiring <= 0 && node.Episode > episodesReleased {
-			episodesReleased = node.Episode
-		}
-	}
-	if episodesReleased == 0 && status == anilist.MediaStatusFinished {
-		episodesReleased = totalEpisodes
-	}
-
-	return name, totalEpisodes, episodesReleased, coverImage, isBlacklisted
+	return name, totalEpisodes, anilist.LastAiredEpisode(*ml), coverImage, isBlacklisted
 }
 
 // fetchAniListEntries returns one account's AniList entries, filtered by both list status
@@ -556,10 +546,7 @@ func mergeAniListAnimes(animeMap map[string]*AnimeInfo, filtered []anilist.Media
 	}
 
 	for _, ml := range filtered {
-		episodes := ml.Media.Episodes
-		name, totalEpisodes, episodesReleased, coverImage, isBlacklisted := computeAnimeFields(
-			ml.Media.Title, ml.Media.Status, episodes, ml.Media.CoverImage, ml.Media.AiringSchedule, ml.CustomLists, excludedLists,
-		)
+		name, totalEpisodes, episodesReleased, coverImage, isBlacklisted := computeAnimeFields(&ml, excludedLists)
 		if name == "" {
 			continue
 		}
